@@ -129,6 +129,7 @@ if (!reduced) {
 const scrollToY = (y) => (lenis ? lenis.scrollTo(y, { duration: 1.8 }) : scrollTo({ top: y }));
 $$('a[href^="#"]:not(.skip):not([data-termin]):not(.ego-contact)').forEach((a) => a.addEventListener('click', (e) => { // .skip: Browser-Sprung, damit der Fokus mitgeht (Durchsicht 7.11.)
   const id = a.getAttribute('href'), t = $(id); if (!t) return;
+  if (TIPP && id === '#achse') { e.preventDefault(); scrollToY($('#start').getBoundingClientRect().top + scrollY); kf.station(-1); return; } // Probe „Tippen“: die Wirbelsäule ist eine Station der Figur
   e.preventDefault(); scrollToY((auftakt[t.id] || t).getBoundingClientRect().top + scrollY); // Kapitel-Link landet am Auftakt
   // 13.11. (T4): Fokus geht mit zum Ziel (Tastatur, Vorleseprogramme) und die Adresse merkt sich das Kapitel (Link teilen, neu laden)
   if (!t.hasAttribute('tabindex')) t.setAttribute('tabindex', '-1');
@@ -159,7 +160,7 @@ if (glCtx) try { renderer = new THREE.WebGLRenderer({ canvas, context: glCtx, an
 // Nur mit Grafikchip und Bewegung; sonst bleibt die Seite in der Reihenfolge von Weg M.
 const FUS = (() => {
   const q = new URLSearchParams(location.search);
-  if (!/^[34]$/.test(q.get('seg') || '') || q.get('start') || q.get('figur') === 'heute' || !renderer || reduced) return false;
+  if (!(/^[34]$/.test(q.get('seg') || '') || q.get('tipp') === '1') || q.get('start') || q.get('figur') === 'heute' || !renderer || reduced) return false;
   const st = $('#start'), ax = $('#achse'); if (!st || !ax) return false;
   const mk = (c) => { const d = document.createElement('div'); d.className = c; d.setAttribute('aria-hidden', 'true'); return d; };
   st.classList.add('kf-fus'); st.append(mk('kf-bahn kf-bahn-a'), ax, mk('kf-bahn kf-bahn-b'));
@@ -170,7 +171,10 @@ const FUS = (() => {
 // vereint in der Figur“; Go per Karte „Ja, genau so bauen“): wie die Fusion, aber die Figur bleibt als zarte Hülle stehen und liegt
 // deckungsgleich um die Wirbelsäule von Kapitel 03 (FUSL = deren Lage im Fenster, je Bild aus dem Scanner); der gewählte Abschnitt färbt
 // seinen Nerv in der Figur (kapitel.js).
-const FUS4 = FUS && new URLSearchParams(location.search).get('seg') === '4';
+const FUS4 = FUS && (new URLSearchParams(location.search).get('seg') === '4' || new URLSearchParams(location.search).get('tipp') === '1');
+// Probe „Tippen statt Wischen“ (?tipp=1, Kai 29.11.2026, Go „Empfehlung“): Kapitel 01 ist einen Bildschirm hoch, eine Leiste führt über die Zeit
+// durch die Stationen; Kapitel 03 liegt als Station in der Figur (kapitel.js: TIPP). Baut auf ?seg=4 auf.
+const TIPP = FUS4 && new URLSearchParams(location.search).get('tipp') === '1'; if (TIPP) document.documentElement.classList.add('tipp');
 const FUSL = { x: 0, y: 0, s: 0, s0: 0, rot: 0, seg: -1, zk: 0, da: false }; if (FUS4) window.__fusl = FUSL; // Prüfhilfe
 // Ohne WebGL (oder wenn eine Bühne scheitert): Standbilder statt Partikel, Hinweise weg (A2, CSS html.no-gl)
 const noGl = () => { document.documentElement.classList.remove('seg-rows', 'seg-scan', 'seg-pc'); document.documentElement.classList.add('no-gl'); };
@@ -866,11 +870,16 @@ function spineSwap(d, sl) {
   ML.key = null; ML.tipKey = null; periCurve = null; // Zeilen, Andockpunkte und Versorgungsbahn neu messen
   warmShaders();
 }
-whenNear($('#achse'), () => ECHT.start({
+const echtCtx = {
   swap: spineSwap,
   bisher: () => spineStippleGen(0, false),
   slices: (d) => d.makeSlicesGen(N_SLICE, isDesktop() ? 0.024 : 0.032, 0.12, true),
-}));
+};
+// Probe „Tippen“: Kapitel 03 liegt als Station in der Figur, gescrollt wird dorthin nicht – gebaut wird, sobald man die erste Station verlässt
+// (nicht schon im Hero, siehe echt.js N3)
+if (TIPP) { const warte = () => { const t = kf && kf.tipp(); if (t && t.st > 0) ECHT.start({ ...echtCtx, sofort: true }); else setTimeout(warte, 250); }; if (renderer) warte(); }
+else whenNear($('#achse'), () => ECHT.start(echtCtx));
+
 window.__wv = { det: () => det, peri: () => periCurve, STOPS, camera, uniforms }; // Prüfhilfe (Konsole)
 
 // Versorgungsbahn: vom Wurzel-Ende des aktiven Abschnitts bis zum Zielgebiet, mit Beschriftung
@@ -1560,7 +1569,7 @@ function updateScan(dt, r, inSec) {
       if (NOTE.safe < 0) NOTE.safe = safeProbe.offsetHeight;
       // Unterkante ohne Verschiebung, als stünde die Bühne oben → Ziel: echter Fensterrand minus Reserve
       const natBot = nb.bottom - NOTE.shift - lift, res = IOS_SAFARI ? Math.max(64, NOTE.safe + 30) : NOTE.safe + 6;
-      const sh = Math.max(0, Math.round(VH - res - natBot));
+      const sh = TIPP ? 0 : Math.max(0, Math.round(VH - res - natBot)); // Probe „Tippen“: der Hinweis steht fest über der Leiste (CSS)
       if (sh !== NOTE.shift) { NOTE.shift = sh; axisNote.style.transform = sh ? `translateY(${sh}px)` : ''; }
     }
     const tf = SCAN.top / GLH, bf = SCAN.bot / GLH;
@@ -1598,7 +1607,7 @@ function updateScan(dt, r, inSec) {
   const outK = smooth(VH * 0.34, VH * 0.06, r.bottom);
   const solid = solidIn * (1 - outK);
   sU.uFade.value = 1 - outK; sU.uClip.value = 1 - 2 * (r.bottom - 4) / VH; // ganz weg 4 px über dem Kapitelende, voll da rund 55 px darüber
-  const eng = inSec && solid > 0.97 && r.top < VH * 0.12 && r.bottom > VH * 0.9; // Bühne steht
+  const eng = inSec && solid > 0.97 && r.top < VH * 0.12 && r.bottom > VH * (TIPP ? 0.78 : 0.9); // Bühne steht (Probe „Tippen“: unter ihr liegt die Leiste)
   SCAN.wasEng = eng;
   // Bildschirmlage der Wirbel und der fünf Abschnitte (Übersicht)
   if (det && near) {
@@ -1967,6 +1976,7 @@ function targetMorph() {
   // Hausordnung (seit 14.11. nachts nach Kapitel 02): Ende des Textes von Kapitel 02 + Kicker der Hausordnung (absolut, gemerkt)
   logoGeo = logoGeo || { list: statement.parentNode.lastElementChild.getBoundingClientRect().bottom + sy, kick: rules.querySelector('.kicker').getBoundingClientRect().top + sy, kickB: rules.querySelector('.kicker').getBoundingClientRect().bottom + sy, laws: $('#laws').getBoundingClientRect().top + sy, rules: rules.getBoundingClientRect().top + sy, axis: auTop(FUS ? dachSec : axis) + sy }; // Fusion: nach der Hausordnung folgt Kapitel 04
   for (let i = 0; i < chapters.length; i++) {
+    if (TIPP && chapters[i] === axis) continue; // Probe „Tippen“: Kapitel 03 hat keinen eigenen Ort auf der Seite (kf.fus regelt die Form)
     const r = { top: chapTop[i] - sy };
     const s = +chapters[i].dataset.stage;
     const prev = i && !(FUS && chapters[i - 1] === axis) ? +chapters[i - 1].dataset.stage : 0; // Fusion: Kapitel 02 folgt auf die Startfigur (Kapitel 03 liegt mitten in ihr)
@@ -2466,7 +2476,7 @@ function tick() {
   fxTick(dt);
   updateAxis(dt);
   if (FUS4) { const X = uniforms.uXf.value[2], ppw = GLH / 8.197; // Lage der Wirbelsäule von Kapitel 03 im Fenster: Mitte (Drehachse), Pixel je Einheit, Drehung, Abschnitt, Nähe
-    FUSL.x = VW / 2 + X.x * ppw; FUSL.y = GLH / 2 - X.y * ppw; FUSL.s = X.w * ppw; FUSL.da = spineGroup.visible; FUSL.rot = spineRot; FUSL.s0 = OV.w * ppw; FUSL.seg = SCAN.seg; FUSL.zk = ZM.k; }
+    FUSL.x = VW / 2 + X.x * ppw; FUSL.y = GLH / 2 - X.y * ppw; FUSL.s = X.w * ppw; FUSL.da = spineGroup.visible; FUSL.rot = spineRot; FUSL.s0 = OV.w * ppw; FUSL.seg = SCAN.seg; FUSL.zk = ZM.k; FUSL.mn = +morphNow.toFixed(2); FUSL.sk = +spineK.toFixed(2); }
   roofPlace();
   uniforms.uRoofA.value = 1 - lh.roofK();
   { // Kamera: Wirbelsäule > Übersicht
@@ -2561,6 +2571,7 @@ const figurHeute = new URLSearchParams(location.search).get('figur') === 'heute'
 kf = initKopfFuss({ root: $('#start'), isPaused: () => paused, reduced, handover: true, stufe: 'echt', start: 'm', fus: FUS ? { mitte: $('#achse'), lage: FUS4 ? () => FUSL : null } : null, data: figurHeute ? null : () => loadEcht('m'),
   scrollTo: (y, sm) => (lenis ? lenis.scrollTo(y, sm ? { duration: 1.6 } : { immediate: true }) : window.scrollTo({ top: y, behavior: sm ? 'smooth' : 'auto' })) });
 window.__kf = kf; // Prüfhilfe: __kf.state(), __kf.go(u)
+if (TIPP && location.hash === '#achse') kf.onReady(() => { window.scrollTo(0, $('#start').getBoundingClientRect().top + scrollY); kf.station(-1, true); }); // geteilter Link auf Kapitel 03: zur Station statt zum geparkten Kapitel
 // Form 0 der Hauptwolke = dieselben Punkte wie die Figur in Kapitel 01 (Übergabe deckungsgleich, gleicher Punktabstand) –
 // seit 23.11. erst, wenn die Bühne steht (Daten der echten Figur geladen oder Rückfall auf die Figur von heute)
 kf.onReady(() => { const cl = kf.cloud();

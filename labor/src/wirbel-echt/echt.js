@@ -71,5 +71,5 @@ if (achse && 'IntersectionObserver' in window) {
 }
 
 // Aufruf aus main.js (whenNear #achse): ctx = { swap(d, sl), bisher(), slices(d) }
-ECHT.start = (ctx) => { ECHT.ctx = ctx; whenPastHero(tryEcht); };
+ECHT.start = (ctx) => { ECHT.ctx = ctx; if (ctx.sofort) tryEcht(); else whenPastHero(tryEcht); }; // sofort (Probe „Tippen“): der Gastgeber wählt den Zeitpunkt selbst
 window.__echt = ECHT; // Prüfhilfe (Konsole): state, tries, mode

@@ -117,3 +117,33 @@ html.fus .kf-acts a[href="#achse"]{display:none}
 @media print{.kf-bahn{display:none}}
 /* Entwurf ?seg=4 „in der Figur“: solange Kapitel 03 über der Figur liegt, treten ihre eigenen Bedienteile zurück */
 .kf-huelle .kf-prog,.kf-huelle .kf-next,.kf-huelle .kf-hand{opacity:0;pointer-events:none;transition:opacity .4s}
+/* Probe ?tipp=1 „Tippen statt Wischen“ (Kai 29.11.2026): Kapitel 01 ist einen Bildschirm hoch, Kapitel 03 liegt als Ebene darin (kapitel.js schiebt es über die Zeit), unten die Leiste */
+.kf.kf-fus.kf-tipp{--tb:3.75rem;height:100svh;overflow:hidden;overflow:clip}
+.kf-tipp>.kf-bahn,.kf-tipp .kf-next,.kf-tipp .kf-prog,.kf-tipp .kf-sub svg{display:none}
+.kf-tipp>#achse{position:absolute;left:0;right:0;top:300%;height:calc(100% - var(--tb) - env(safe-area-inset-bottom,0px));min-height:0;z-index:2}
+html.tipp .kf-tipp>#achse .axis-sticky{position:relative;top:auto;height:100%}
+@media (max-width:920px){html.tipp .kf-tipp>#achse .note{position:absolute;left:max(var(--gut),5vw);right:max(var(--gut-r),5vw);bottom:.25rem;margin:0;opacity:1!important}}
+.kf-tb{position:absolute;z-index:6;left:0;right:0;bottom:0;display:flex;align-items:center;gap:.75rem;height:calc(var(--tb) + env(safe-area-inset-bottom,0px));padding:0 max(var(--gut-r),5vw) env(safe-area-inset-bottom,0px) max(var(--gut),5vw);background:linear-gradient(rgba(10,22,27,0),rgba(10,22,27,.86) 45%)}
+.kf-tb button{appearance:none;border:0;background:none;color:var(--txt);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.kf-tb svg{width:1.125rem;height:1.125rem;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tb-zur{flex:none;display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(237,232,220,.28);transition:opacity .3s}
+.kf-tb .tb-zur:disabled{opacity:.28;cursor:default}
+.tb-mitte{flex:1;min-width:0}
+.tb-jetzt{margin:0 0 .125rem;font:600 .6875rem/1.2 var(--sans);letter-spacing:.08em;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-st{display:flex;gap:.25rem}
+.kf-tb .tb-st button{flex:1;height:1.5rem;padding:0;display:flex;align-items:center}
+.tb-st button:nth-child(2){flex:2}
+.tb-st i{position:relative;display:block;width:100%;height:2px;border-radius:1px;background:rgba(237,232,220,.22);overflow:hidden}
+.tb-st i::after{content:"";position:absolute;inset:0;background:var(--txt);transform-origin:0 50%;transform:scaleX(var(--f,0));transition:transform .5s var(--ease)}
+.tb-st button:hover i{background:rgba(237,232,220,.4)}
+.kf-tb .tb-wei{flex:none;display:inline-flex;align-items:center;gap:.5rem;min-height:2.75rem;padding:0 1rem 0 1.125rem;border-radius:1.375rem;border:1px solid rgba(224,154,53,.7);background:rgba(16,34,42,.92);font:600 .75rem/1 var(--sans);letter-spacing:.14em;text-transform:uppercase}
+.tb-wei svg{stroke:var(--amber)}
+.tb-wei.is-ende svg{transform:rotate(90deg)}
+.tb-wei.is-start svg{animation:tbCue 1.6s ease-in-out infinite}
+@keyframes tbCue{0%,100%{transform:translateX(0)}50%{transform:translateX(.25rem)}}
+.kf-still .tb-wei svg,html.paused .tb-wei svg{animation:none}
+.kf-tb button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+@media (hover:hover){.kf-tb .tb-wei:hover{background:rgba(224,154,53,.16)}}
+@media (max-width:920px){.kf-tipp.kf-fein .kf-hero,.kf-tipp.kf-fein .kf-st,.kf-tipp.kf-fein .kf-end{bottom:calc(env(safe-area-inset-bottom,0px) + var(--tb) + .875rem)}}
+@media (min-width:921px){.kf.kf-fus.kf-tipp{--tb:5rem}.kf-tb{left:50%;right:auto;bottom:.75rem;width:min(48rem,90vw);height:3.75rem;translate:-50% 0;padding:0 .5rem 0 .5rem;gap:1rem;border-radius:1.875rem;background:rgba(10,22,27,.8);box-shadow:inset 0 0 0 1px rgba(237,232,220,.1)}.tb-jetzt{font-size:.75rem;margin-bottom:.25rem}}
+@media print{.kf-tb{display:none}}
