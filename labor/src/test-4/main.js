@@ -160,7 +160,7 @@ if (glCtx) try { renderer = new THREE.WebGLRenderer({ canvas, context: glCtx, an
 // Nur mit Grafikchip und Bewegung; sonst bleibt die Seite in der Reihenfolge von Weg M.
 const FUS = (() => {
   const q = new URLSearchParams(location.search);
-  if (!(/^[34]$/.test(q.get('seg') || '') || q.get('tipp') === '1') || q.get('start') || q.get('figur') === 'heute' || !renderer || reduced) return false;
+  if (!(/^[34]$/.test(q.get('seg') || '') || q.get('tipp') === '1' || q.get('heim') === '1') || q.get('start') || q.get('figur') === 'heute' || !renderer || reduced) return false;
   const st = $('#start'), ax = $('#achse'); if (!st || !ax) return false;
   const mk = (c) => { const d = document.createElement('div'); d.className = c; d.setAttribute('aria-hidden', 'true'); return d; };
   st.classList.add('kf-fus'); st.append(mk('kf-bahn kf-bahn-a'), ax, mk('kf-bahn kf-bahn-b'));
@@ -171,10 +171,10 @@ const FUS = (() => {
 // vereint in der Figur“; Go per Karte „Ja, genau so bauen“): wie die Fusion, aber die Figur bleibt als zarte Hülle stehen und liegt
 // deckungsgleich um die Wirbelsäule von Kapitel 03 (FUSL = deren Lage im Fenster, je Bild aus dem Scanner); der gewählte Abschnitt färbt
 // seinen Nerv in der Figur (kapitel.js).
-const FUS4 = FUS && (new URLSearchParams(location.search).get('seg') === '4' || new URLSearchParams(location.search).get('tipp') === '1');
+const FUS4 = FUS && (new URLSearchParams(location.search).get('seg') === '4' || new URLSearchParams(location.search).get('tipp') === '1' || new URLSearchParams(location.search).get('heim') === '1');
 // Probe „Tippen statt Wischen“ (?tipp=1, Kai 29.11.2026, Go „Empfehlung“): Kapitel 01 ist einen Bildschirm hoch, eine Leiste führt über die Zeit
 // durch die Stationen; Kapitel 03 liegt als Station in der Figur (kapitel.js: TIPP). Baut auf ?seg=4 auf.
-const TIPP = FUS4 && new URLSearchParams(location.search).get('tipp') === '1'; if (TIPP) document.documentElement.classList.add('tipp');
+const TIPP = FUS4 && (new URLSearchParams(location.search).get('tipp') === '1' || new URLSearchParams(location.search).get('heim') === '1'); if (TIPP) document.documentElement.classList.add('tipp');
 const FUSL = { x: 0, y: 0, s: 0, s0: 0, rot: 0, seg: -1, zk: 0, da: false }; if (FUS4) window.__fusl = FUSL; // Prüfhilfe
 // Ohne WebGL (oder wenn eine Bühne scheitert): Standbilder statt Partikel, Hinweise weg (A2, CSS html.no-gl)
 const noGl = () => { document.documentElement.classList.remove('seg-rows', 'seg-scan', 'seg-pc'); document.documentElement.classList.add('no-gl'); };

@@ -165,7 +165,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   // Entwurf „Fusion“ (?seg=3, Kai 28.11.2026: „03 zieht hinter das Gehirn“): der Gastgeber hängt Kapitel 03 (fus.mitte) zwischen zwei Strecken
   // in dieses Kapitel. Fahrplan und Länge bleiben die von Weg M; die Fahrt hält am Blick 'R1' (Profil am Rückenmark), solange Kapitel 03
   // darüber läuft, und geht danach weiter (Lende → ganze Figur → Leitsatz). Die Bühne blendet aus, solange Kapitel 03 sie verdeckt (hkF).
-  const FUS = HIRN && (/^[34]$/.test(Q.get('seg') || '') || Q.get('tipp') === '1') && !!(fus && fus.mitte), FUS_UA = KEYS_HIRN[9][0], FUS_REST = 0.6; // FUS_REST: Kapitel 03 steht noch so hoch im Bild (Anteil), wenn die Fahrt weitergeht
+  const FUS = HIRN && (/^[34]$/.test(Q.get('seg') || '') || Q.get('tipp') === '1' || Q.get('heim') === '1') && !!(fus && fus.mitte), FUS_UA = KEYS_HIRN[9][0], FUS_REST = 0.6; // FUS_REST: Kapitel 03 steht noch so hoch im Bild (Anteil), wenn die Fahrt weitergeht
   // Entwurf „in der Figur“ (?seg=4): die Bühne blendet nicht aus, sondern bleibt als Hülle um die Wirbelsäule von Kapitel 03 stehen. fus.lage()
   // liefert deren Lage im Fenster (Drehachse x/y in px, Pixel je Einheit, Drehung, Abschnitt). FUS_K = Einheiten der Figur je Einheit der
   // Wirbelsäule, FUS_BY/FUS_Z/FUS_X = Ort ihrer Mitte in der Figur (Grundriss-Höhe, Tiefe, Seite) – mit ?fk= ?fy= ?fz= ?fx= zum Nachmessen.
@@ -175,7 +175,12 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   // das Kapitel ist einen Bildschirm hoch, die Fahrt hängt nicht mehr am Scrollweg. Eine Leiste führt durch die Stationen (TP_ST);
   // „Weiter“ fährt über die Zeit zur nächsten (TP: Fahrt u0 → u1, Kapitel 03 gleitet als a 1 → 0 → −1 von unten herein und nach oben hinaus –
   // dieselben Übergänge wie beim Scrollen, nur von der Uhr getrieben). Baut auf ?seg=4 auf.
-  const TIPP = FUS4 && Q.get('tipp') === '1';
+  // Probe Startbild „Ein Zuhause für Ihren Körper“ (?heim=1, Kai 11.12.2026: ihm fehlen am Start „Physiotherapie“ und das „Zuhause“; Karte 13.12.:
+  // Weg 1): um die Figur steht das Linienhaus von Kapitel 04 mit Licht, die große Zeile nennt die Physiotherapie, drei Knöpfe führen weiter.
+  // Setzt auf der Probe „Tippen“ auf: am Start ist die Leiste aus, die Fahrt durch den Körper beginnt über einen eigenen Knopf.
+  const HEIM = FUS4 && Q.get('heim') === '1';
+  const TIPP = FUS4 && (Q.get('tipp') === '1' || HEIM);
+  const HM = { svg: null, los: null, k: -1, an: false, g: null }, HM_DACH = 0.2; // HM_DACH: Firsthöhe je Hausbreite
   const TP = { st: 0, u0: 0, u1: 0, ut: 0, ud: 0, a: 1, a0: 1, a1: 1, at: 0, ad: 0, t: 0, out: 0, mk: 0, zone: false, top: null, los: 0 };
   let TP_ST = [], TP_SP = -1;
   if (HIRN) { KEYS = KEYS_HIRN; U_LEN = U_LEN_HIRN; ARR = STATIONS.map((_, i) => KEYS[1 + 2 * i][0]); LEAVE = STATIONS.map((_, i) => KEYS[2 + 2 * i][0]); U_END = KEYS[KEYS.length - 1][0]; ON_VOR = 0.22; if (SEGM) { KEYS = KEYS_SEG; U_LEN = U_LEN_SEG; U_END = KEYS[KEYS.length - 1][0]; } if (TAFEL) { KEYS = KEYS_TAFEL; U_LEN = U_LEN_TAFEL; U_END = KEYS[KEYS.length - 1][0]; } root.style.setProperty('--len', (U_LEN + 1).toFixed(2)); if (FUS) { root.style.setProperty('--bahn-a', FUS_UA.toFixed(2)); root.style.setProperty('--bahn-b', (U_LEN - FUS_UA + 1 - FUS_REST).toFixed(2)); } }
@@ -322,6 +327,18 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     STATIONS.forEach((St, i) => {
       V[i] = { fx: St.c[0] - BODY_W / 2, fy: BODY_H / 2 - St.c[1], s: sRef * St.zoom[desk ? 1 : 0], ax: desk ? W * 0.23 : W / 2, ay: desk ? H * 0.5 : stAy };
     });
+    V.ref = V.A.s; // Maß der ganzen Figur ohne Haus: daran hängen Nähe-Schwellen der Fahrt (Gehirn, Raum) – das Startbild mit Haus darf sie nicht verschieben
+    if (HEIM) { // Startbild: die Figur steht im Haus – Dach und Knopf brauchen Platz, das Haus legt sich um die Figur (nur der Blick A; Schlussbild und Fahrt bleiben)
+      const knopf = desk ? 66 : 54, h1 = $('h1', heroEl), sub = $('.kf-sub', heroEl);
+      const hT = topMode ? heroEl.offsetTop + h1.offsetTop + h1.offsetHeight + 14 : topH + 24, hB = topMode ? heroEl.offsetTop + sub.offsetTop - 10 : H * 0.965;
+      const cx = desk ? W * 0.23 : W / 2, maxW = desk ? Math.min(2 * (cx - 56), W * 0.35) : W - 2 * Math.max(24, W * 0.065);
+      const frei = Math.max(170, hB - hT - knopf), Wd = Math.min(maxW, (frei / 1.37) * 1.3);
+      const sH = Math.min((frei - HM_DACH * Wd) / 1.11 / figH, (Wd * 0.5) / BODY_W), F = figH * sH;
+      const floor = hB - knopf, crown = floor - 0.02 * F - F, eave = crown - 0.09 * F;
+      V.A = { fx: 0, fy: 0, s: sH, ax: cx, ay: crown + (BODY_H / 2 - CROWN) * sH };
+      HM.g = { cx, xL: cx - Wd / 2, xR: cx + Wd / 2, eave, ridge: eave - HM_DACH * Wd, floor, Wd, F };
+      heimBau();
+    }
     if (HIRN && HB) { // Blick je Areal: Gehirn füllt die Bühne, das Areal steht in der Bildmitte
       const sB = Math.min((desk ? W * 0.41 : W * 0.86) / (2 * Math.max(HB.h[0], HB.h[2])), (desk ? H * 0.74 : (TXT.txt - TXT.head || H * 0.5) * 0.8) / (2 * HB.h[1])); // 25.11. mittags (Kai: „noch viel Platz“): größer
       const blick = (A, yaw, s, o) => { const cw = Math.cos(yaw), sw = Math.sin(yaw), k = 0.12; // Areal nur ein Stück zur Mitte gerückt: das ganze Gehirn bleibt im Bild
@@ -667,6 +684,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   let tpJetzt = null, tpSeg = [], tpZur = null, tpWei = null;
   function tpMark() {
     if (!tpJetzt) return; const Z = TP_ST[TP.st], letzt = TP.st === TP_ST.length - 1;
+    if (HEIM) root.classList.toggle('kf-heim0', TP.st === 0); // Startbild: die Leiste erscheint erst mit der Fahrt
     tpJetzt.textContent = `${Z.g + 1} / ${TP_NAMEN.length} · ${TP_NAMEN[Z.g]}${Z.g === 1 ? ` · ${Z.k + 1} von ${STATIONS.length}` : ''}`;
     tpSeg.forEach((b, g) => { const f = g < Z.g ? 1 : g > Z.g ? 0 : g === 1 ? (Z.k + 1) / STATIONS.length : 1; b.style.setProperty('--f', String(f)); b.classList.toggle('on', g === Z.g); if (g === Z.g) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
     tpZur.disabled = TP.st === 0; tpWei.classList.toggle('is-ende', letzt); tpWei.classList.toggle('is-start', TP.st === 0);
@@ -694,6 +712,59 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     tpSeg.forEach((b, g) => b.addEventListener('click', () => { if (TP_ST[TP.st].g !== g) tpGo(TP_ST.findIndex((z) => z.g === g)); }));
     const sub = root.querySelector('.kf-sub'); if (sub && sub.firstChild && sub.firstChild.nodeType === 3) sub.firstChild.nodeValue = 'Mit „Weiter“ gehen Sie einmal an sich selbst entlang.';
     tpMark();
+  }
+  // ---------- Probe Startbild „Ein Zuhause für Ihren Körper“ (?heim=1) ----------
+  // Das Haus ist eine eigene kleine SVG-Fläche in der Größe des Hauses (Linien wie in Kapitel 04: Dach in Bernstein, Wände als Haarlinien,
+  // Fenster, Lampe, Pflanze). layout() legt fest, wo die Figur steht, heimBau() zeichnet das Haus darum. Ablauf über die Zeit (CSS, Klasse
+  // is-on): Boden → Wände → Decke → Dach → Einrichtung → Licht. Mit der Fahrt (heroA) blendet es aus.
+  function heimBau() {
+    const g = HM.g, e = HM.svg; if (!g || !e) return;
+    const dx = g.Wd * 0.07, m = (g.eave - g.ridge) / (g.Wd / 2), pad = 26, ox = g.xL - dx - pad, oy = g.ridge - pad, w = g.Wd + 2 * (dx + pad), h = g.floor - g.ridge + 2 * pad;
+    const X = (x) => fmt(x - ox), Y = (y) => fmt(y - oy), yDach = (x) => g.ridge + m * Math.abs(x - g.cx), q = (c) => e.querySelector(c), d = (c, v) => q(c).setAttribute('d', v);
+    e.style.left = `${fmt(ox)}px`; e.style.top = `${fmt(oy)}px`; e.style.width = `${fmt(w)}px`; e.style.height = `${fmt(h)}px`; e.setAttribute('viewBox', `0 0 ${fmt(w)} ${fmt(h)}`);
+    const raum = `M${X(g.xL)} ${Y(g.eave)}L${X(g.cx)} ${Y(g.ridge)}L${X(g.xR)} ${Y(g.eave)}V${Y(g.floor)}H${X(g.xL)}Z`;
+    d('.hm-raum', raum); d('.hm-raum2', raum);
+    d('.hm-boden', `M${X(g.xL - g.Wd * 0.05)} ${Y(g.floor)}H${X(g.xR + g.Wd * 0.05)}`);
+    d('.hm-wl', `M${X(g.xL)} ${Y(g.floor)}V${Y(g.eave)}`); d('.hm-wr', `M${X(g.xR)} ${Y(g.floor)}V${Y(g.eave)}`);
+    d('.hm-decke', `M${X(g.xL)} ${Y(g.eave)}H${X(g.xR)}`);
+    d('.hm-dach', `M${X(g.xL - dx)} ${Y(g.eave + m * dx)}L${X(g.cx)} ${Y(g.ridge)}L${X(g.xR + dx)} ${Y(g.eave + m * dx)}`);
+    const k1 = g.cx + g.Wd * 0.25, k2 = k1 + Math.max(8, g.Wd * 0.034), kT = yDach(k1) - (g.eave - g.ridge) * 0.3;
+    d('.hm-kamin', `M${X(k1)} ${Y(yDach(k1))}V${Y(kT)}H${X(k2)}V${Y(yDach(k2))}`);
+    const r = clamp(g.Wd * 0.02, 4.5, 9), hy = g.ridge + (g.eave - g.ridge) * 0.64;
+    [...e.querySelectorAll('.hm-hop circle')].forEach((c, i) => { c.setAttribute('cx', X(g.cx + (i - 1) * r * 2.55)); c.setAttribute('cy', Y(hy)); c.setAttribute('r', fmt(r)); });
+    const raumH = g.floor - g.eave;
+    const ding = (c, k, x, y) => { const el = q(c); el.setAttribute('transform', `translate(${X(x)} ${Y(y)}) scale(${k.toFixed(3)})`); el.style.strokeWidth = fmt(1.5 / k); };
+    const fw = clamp(g.Wd * 0.125, 30, 58), fk = fw / 40, fx = g.xL + g.Wd * 0.17 - fw / 2, fy = g.eave + raumH * 0.2; // Fenster links in Brusthöhe
+    ding('.hm-fenster', fk, fx, fy);
+    const lw = clamp(g.Wd * 0.105, 26, 48), lk = lw / 40, lx = g.xR - g.Wd * 0.2; // Lampe hängt rechts von der Decke
+    ding('.hm-lampe', lk, lx - lw / 2, g.eave);
+    const pk = (g.F * 0.17) / 62, px = g.xR - g.Wd * 0.15; // Pflanze rechts am Boden (Zeichnung 161…194 × 57…119)
+    ding('.hm-pflanze', pk, px - 178 * pk, g.floor - 119 * pk);
+    const G1 = q('#hmG1'), G2 = q('#hmG2'), set = (G, x, y, rr) => { G.setAttribute('cx', X(x)); G.setAttribute('cy', Y(y)); G.setAttribute('r', fmt(rr)); };
+    set(G1, lx, g.eave + 44 * lk, g.Wd * 0.95); set(G2, fx + fw / 2, fy + 22 * fk, g.Wd * 0.34);
+    const halo = q('.hm-halo'); halo.setAttribute('cx', X(lx)); halo.setAttribute('cy', Y(g.eave + 45 * lk)); halo.setAttribute('r', fmt(lw * 1.9));
+    if (HM.los) { HM.los.style.left = `${fmt(g.cx)}px`; HM.los.style.top = `${fmt(g.floor + (desk ? 14 : 9))}px`; }
+  }
+  if (HEIM) {
+    root.classList.add('kf-heim');
+    const kick = heroEl.querySelector('.kicker span'), h1 = heroEl.querySelector('h1'), sub = heroEl.querySelector('.kf-sub');
+    if (kick) kick.textContent = 'HOP – Home of Physiotherapy';
+    if (h1) h1.innerHTML = 'Physiotherapie <span class="hm-nb">in Schorndorf.</span> <em>Ein Zuhause für Ihren Körper.</em>';
+    if (sub && sub.firstChild && sub.firstChild.nodeType === 3) { const t = document.createElement('span'); t.innerHTML = '<span class="hm-lang">Manuelle Therapie, Krankengymnastik, CMD und mehr. </span>Für Kassen, privat und Selbstzahler.'; sub.replaceChild(t, sub.firstChild); }
+    const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('class', 'kf-hm'); e.setAttribute('aria-hidden', 'true'); e.setAttribute('focusable', 'false');
+    e.innerHTML = `<defs><radialGradient id="hmG1" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F6C46E" stop-opacity=".4"/><stop offset=".4" stop-color="#E9A84A" stop-opacity=".16"/><stop offset="1" stop-color="#E09A35" stop-opacity=".045"/></radialGradient><radialGradient id="hmG3"><stop offset="0" stop-color="#FBD68E" stop-opacity=".75"/><stop offset=".35" stop-color="#F0B660" stop-opacity=".22"/><stop offset="1" stop-color="#E09A35" stop-opacity="0"/></radialGradient><radialGradient id="hmG2" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F0B660" stop-opacity=".3"/><stop offset="1" stop-color="#E09A35" stop-opacity="0"/></radialGradient></defs>`
+      + '<g class="hm-licht"><path class="hm-raum" fill="url(#hmG1)"/><path class="hm-raum2" fill="url(#hmG2)"/><circle class="hm-halo" fill="url(#hmG3)"/></g>'
+      + '<path class="hm-z hm-boden" pathLength="1"/><path class="hm-z hm-wand hm-wl" pathLength="1"/><path class="hm-z hm-wand hm-wr" pathLength="1"/><path class="hm-z hm-decke" pathLength="1"/>'
+      + '<path class="hm-z hm-dach" pathLength="1"/><path class="hm-z hm-kamin" pathLength="1"/><g class="hm-hop"><circle/><circle/><circle/></g>'
+      + '<g class="hm-ding hm-fenster"><path class="hm-scheibe" d="M4 4h32v36H4z"/><path d="M20 4v36M4 22h32"/><path d="M1 44h38"/></g>'
+      + '<g class="hm-ding hm-lampe"><path d="M20 0v30"/><path d="M8 42c0-7 5-12 12-12s12 5 12 12z"/><path class="hm-birne" d="M17 44a3 3 0 0 0 6 0"/></g>'
+      + '<g class="hm-ding hm-pflanze"><path d="M170 119l-3-20h22l-3 20z"/><path class="hm-blatt" d="M178 99c-8-10-12-26-6-40M178 99c2-14 8-24 16-28M178 99c-2-16 1-30 8-42M178 99c-10-6-16-14-17-24"/></g>';
+    stage.insertBefore(e, shade); HM.svg = e;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'hm-los';
+    b.innerHTML = '<span>Einmal durch den Körper</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>';
+    // Die Maus ruht nach dem Klick über der Figur: die Lupe blendet aus, bis sich die Maus wieder bewegt (sonst steht sie am Gehirn als heller Fleck)
+    b.addEventListener('click', () => { PT.want = 0; tpGo(1); }); stage.appendChild(b); HM.los = b;
+    setTimeout(() => { e.classList.add('is-on'); HM.an = true; }, still() ? 0 : 700);
   }
 
   // ---------- Einflug ----------
@@ -899,9 +970,9 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     }
     const nsK = HIRN && HB ? smooth(LEAVE[3] + 0.02, LEAVE[3] + 0.2, u) : 0; // Schlussbild „Nervensystem“
     // Gehirn-Blick (A–C): das Raumlicht tritt zurück, damit das Gehirn hell auf dunklem Grund steht; auf der Fahrt hinunter kommt es wieder
-    if (HSTIL) raum(HB && gl ? 1 - (1 - RAUM_H) * smooth(1.6, 3, v.s / V.A.s) * (1 - fahrt) * (1 - hk) : 1);
+    if (HSTIL) raum(HB && gl ? 1 - (1 - RAUM_H) * smooth(1.6, 3, v.s / V.ref) * (1 - fahrt) * (1 - hk) : 1);
     // Wiegen + Atem (wie Puls), gleiche Werte für Partikel und SVG
-    const rock = sl ? 0 : Math.sin(S.time * 0.25) * (HIRN ? 0.07 + 0.11 * smooth(1.6, 3, v.s / V.A.s) : 0.12) * (1 - FSG.hz); S.rock = rock; // Hülle: die Wirbelsäule von Kapitel 03 wiegt selbst, die Figur folgt ihr
+    const rock = sl ? 0 : Math.sin(S.time * 0.25) * (HIRN ? 0.07 + 0.11 * smooth(1.6, 3, v.s / V.ref) : 0.12) * (1 - FSG.hz); S.rock = rock; // Hülle: die Wirbelsäule von Kapitel 03 wiegt selbst, die Figur folgt ihr
     const sway = rock + (HIRN && HB ? (v.yaw || 0) : VAR.turn * (1 - smooth(0.02, 0.5, u))); S.sway = sway; // ?start=c|d: am Start leicht gedreht, dreht sich mit dem ersten Scrollen nach vorn
     const br = Math.sin(S.breath) * (1 + S.calm * 1.3), kx = 1 + br * 0.007, ky = 1 + br * 0.004, cx = kx * Math.cos(sway);
     const M = [v.s * cx, v.s * ky, v.ax - (BODY_W / 2 * cx + v.fx) * v.s, v.ay - (BODY_H / 2 * ky - v.fy) * v.s]; // Grundriss → Bildschirm
@@ -918,7 +989,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
         e.classList.toggle('on', an); });
     }
     if (schein) { // Lage wie die Ringe der Areale: Mitte des Gehirns, Größe aus seiner Ausdehnung
-      const k = HB && gl ? smooth(2.2, 3, v.s / V.A.s) * (1 - fahrt) : 0;
+      const k = HB && gl ? smooth(2.2, 3, v.s / V.ref) * (1 - fahrt) : 0;
       if (k > 0.01) { const cw = Math.cos(sway), sw = Math.sin(sway), c = HB.c, h = HB.h, x = v.ax + (cw * c[0] + sw * c[2] - v.fx) * v.s, y = v.ay - (c[1] - c[2] * TILT - v.fy) * v.s, rx = Math.max(h[0], h[2]) * v.s * 2, ry = h[1] * v.s * 2.2;
         const s = schein.style; s.width = `${fmt(rx * 2)}px`; s.height = `${fmt(ry * 2)}px`; s.transform = `translate(${fmt(x - rx)}px,${fmt(y - ry)}px)`; s.opacity = fmt(k); if (!scheinAn) { s.display = 'block'; scheinAn = true; }
       } else if (scheinAn) { schein.style.display = 'none'; scheinAn = false; }
@@ -944,7 +1015,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     { const [bx, by] = toBody(PT.x, PT.y, v); PTR[0] = bx - BODY_W / 2; PTR[1] = BODY_H / 2 - by; PTR[2] = Math.max(1, (desk ? 58 : 50) * (1 + 0.3 * kinoK) / v.s); PTR[3] = PT.k; }
     if (st && hk < 1 && (dirty || !paused || Math.abs(S.us - prevUs) > 1e-5 || mixWas !== mixK || kinoWas !== kinoK)) {
       if (relaxDirty) { st.upload(); if (stOld) stOld.upload(); }
-      const common = { klar: FUS4 ? easeIO(FSG.hz) : null, huelle: FUS4 ? FSG.hh : 0, hun: FUS4 ? FSG.hun : null, seg: SEGM || TAFEL || FUS4 ? SEG.f : null, segK: SEGM || TAFEL || FUS4 ? SEG.k : null, segY: SEGM || TAFEL || FUS4 ? SEG.y : null, auf: TAFEL ? TF.auf : null, bunt: BUNT, scharf: SCHARF, lasur: +Q.get('lasur') || 1, W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, time: S.time, breath: S.breath, calm: S.calm, alpha: 1, dpr, sp: SP, zoom: v.s / V.A.s, rel: relV, act: actV, tip: S.tip, pulse: sl ? 0 : 1, nerve: lineK, tilt: TILT, scroll: S.us, ring: 0, ptr: PTR };
+      const common = { klar: FUS4 ? easeIO(FSG.hz) : null, huelle: FUS4 ? FSG.hh : 0, hun: FUS4 ? FSG.hun : null, seg: SEGM || TAFEL || FUS4 ? SEG.f : null, segK: SEGM || TAFEL || FUS4 ? SEG.k : null, segY: SEGM || TAFEL || FUS4 ? SEG.y : null, auf: TAFEL ? TF.auf : null, bunt: BUNT, scharf: SCHARF, lasur: +Q.get('lasur') || 1, W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, time: S.time, breath: S.breath, calm: S.calm, alpha: 1, dpr, sp: SP, zoom: v.s / V.ref, rel: relV, act: actV, tip: S.tip, pulse: sl ? 0 : 1, nerve: lineK, tilt: TILT, scroll: S.us, ring: 0, ptr: PTR };
       if (cur !== welCur) { welCur = cur; if (cur >= 0) welT0 = S.time + 0.35; }
       let lampe = null;
       if (HSTIL === 10 && HB) {
@@ -965,7 +1036,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
       if (HSTIL >= 13 && HB && pts.hirn) {
         // Die Farbe läuft über die Zeit: je Halt wächst der Radius der Front von der Mitte seines Areals (0,7 Gehirnradien je Sekunde),
         // beim Zurückscrollen zieht sie sich schneller zurück. Was gemalt ist, bleibt – nach vier Halten ist das Gehirn bunt.
-        const R = pts.hirn.r, zoomK = v.s / V.A.s;
+        const R = pts.hirn.r, zoomK = v.s / V.ref;
         if (cur >= 0) MAL.hi = cur; else if (fahrt > 0.5) MAL.hi = 3; else if (zoomK < 1.3 && nsK < 0.01) { MAL.hi = -1; MAL.von = MAL.nach = -1; MAL.lr = 0; }
         for (let i = 0; i < 4; i++) { const an = i <= MAL.hi; MAL.r[i] = sl || paused ? (an ? 3 * R : 0) : clamp(MAL.r[i] + (an ? 0.7 : -2.2) * dt * R, 0, 3 * R);
           const P = HB.ar[i].p; MAL.f[i * 4] = P[0]; MAL.f[i * 4 + 1] = P[1]; MAL.f[i * 4 + 2] = P[2]; MAL.f[i * 4 + 3] = MAL.r[i]; }
@@ -975,8 +1046,8 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
         mal = MAL.f; lauf = [MAL.von, MAL.nach, MAL.nach < 0 ? 0 : MAL.lr];
       }
       if (mixK > 0) st.draw({ ...common, lampe, lampeS: LAMPE.s, mal, lauf, laufP: MAL.lp, welle: sl || paused ? 99 : S.time - welT0, intro: S.intro, spB: pts.spB || SP, kino: easeIO(kinoK), end: S.calm, stc: STC, quiet: VAR.quiet, light: VAR.light, ground: VAR.ground, scanIn: VAR.scanIn, half: VAR.half, lens: VAR.lens, dense: VAR.dense, glass: VAR.glass, shell: VAR.shell,
-        inner: VAR.cycle ? (sl ? 0.6 : (() => { const ph = (S.time % 11) / 11; return smooth(0.18, 0.4, ph) - smooth(0.68, 0.9, ph); })()) : VAR.zoomIn ? smooth(1.12, 1.6, v.s / V.A.s) * (1 - fahrt) : VAR.inner,
-        ...(HIRN && HB && cur >= 0 ? { solid: 1, hstil: HSTIL, kern: KERN, ns: nsK, areaI: cur, lobe: HB.ar[cur].lobe, area: [...HB.ar[cur].p, HB.ar[cur].r * 0.62], areaK: S.act[cur] * smooth(1.6, 2.4, v.s / V.A.s), hirn: smooth(1.6, 3, v.s / V.A.s) * (1 - fahrt), txt: SATZ.n ? Math.min(1, S.txt / SATZ_FLUG) : 0 } : HIRN && HB ? { solid: 1, hstil: HSTIL, kern: KERN, ns: nsK, area: [0, 0, 0, 1], areaK: 0, hirn: smooth(1.6, 3, v.s / V.A.s) * (1 - fahrt), txt: SATZ.n ? Math.min(1, S.txt / SATZ_FLUG) : 0 } : {}) });
+        inner: VAR.cycle ? (sl ? 0.6 : (() => { const ph = (S.time % 11) / 11; return smooth(0.18, 0.4, ph) - smooth(0.68, 0.9, ph); })()) : VAR.zoomIn ? smooth(1.12, 1.6, v.s / V.ref) * (1 - fahrt) : VAR.inner,
+        ...(HIRN && HB && cur >= 0 ? { solid: 1, hstil: HSTIL, kern: KERN, ns: nsK, areaI: cur, lobe: HB.ar[cur].lobe, area: [...HB.ar[cur].p, HB.ar[cur].r * 0.62], areaK: S.act[cur] * smooth(1.6, 2.4, v.s / V.ref), hirn: smooth(1.6, 3, v.s / V.ref) * (1 - fahrt), txt: SATZ.n ? Math.min(1, S.txt / SATZ_FLUG) : 0 } : HIRN && HB ? { solid: 1, hstil: HSTIL, kern: KERN, ns: nsK, area: [0, 0, 0, 1], areaK: 0, hirn: smooth(1.6, 3, v.s / V.ref) * (1 - fahrt), txt: SATZ.n ? Math.min(1, S.txt / SATZ_FLUG) : 0 } : {}) });
       if (stOld && mixK < 1) stOld.draw({ ...common, intro: 1 });
       relaxDirty = false;
     }
@@ -985,7 +1056,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     bodyG.setAttribute('transform', `matrix(${M[0]} 0 0 ${M[1]} ${M[2]} ${M[3]})`);
     { const o = lineK > 0.999 ? '' : fmt(lineK); if (o !== lastLineO) { lastLineO = o; if (o) lineG.setAttribute('opacity', o); else lineG.removeAttribute('opacity'); } }
     if (!gl) { // Punktraster ohne WebGL: gleicher Abstand auf dem Bildschirm bei jedem Zoom (sonst wachsen die Punkte mit)
-      const k = Math.round(V.A.s / v.s * 100) / 100;
+      const k = Math.round(V.ref / v.s * 100) / 100;
       if (k !== dotK) { dotK = k; const w = 2.6 * k; dotPat.setAttribute('width', w); dotPat.setAttribute('height', w); dotC.setAttribute('cx', w / 2); dotC.setAttribute('cy', w / 2); dotC.setAttribute('r', 0.55 * k); }
       root.querySelector('.kf-body').setAttribute('opacity', fmt(1 - hk));
     }
@@ -1067,6 +1138,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     // Start- und Schlusstext
     const heroA = sl ? (u < 0.15 ? 1 : 0) : 1 - smooth(0.03, 0.22, u); // fertig ausgeblendet, bevor der Text der ersten Station kommt (ab ARR − 0,3)
     heroEl.style.opacity = fmt(heroA); heroEl.style.visibility = heroA < 0.01 ? 'hidden' : '';
+    if (HEIM && HM.svg && heroA !== HM.k) { HM.k = heroA; const v = heroA < 0.01 ? 'hidden' : ''; HM.svg.style.opacity = fmt(heroA); HM.svg.style.visibility = v; HM.los.style.opacity = fmt(heroA); HM.los.style.visibility = v; }
     if (HIRN && HB && SATZ.n) { // erst schreiben die Punkte den Satz, dann legt sich die echte Schrift darüber; Unterzeile und Knöpfe folgen
       endH2.style.opacity = fmt(smooth(SATZ_FLUG + 0.02, 1, S.txt));
       endEl.classList.toggle('on', S.txt > SATZ_FLUG + 0.02 && !S.weg);
