@@ -661,6 +661,8 @@ export function createStage(gl, pts, relaxCanvas, deep = '#44788E') {
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       if (u.klar != null) { const k = 1 - u.klar; gl.clearColor(10 / 255 * k, 22 / 255 * k, 27 / 255 * k, k); } // Hülle: der Grund wird durchsichtig, darunter steht die Wirbelsäule von Kapitel 03
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      // Probe Startbild 2 (?heim=2): das Haus zeichnet sich vor der Figur auf dieselbe Fläche (eigenes Programm, haus.js) – danach gilt wieder das Programm der Figur
+      if (u.vor) { u.vor(); gl.useProgram(prog); gl.bindVertexArray(vao); }
       gl.uniform2f(U.uRes, u.W, u.H); gl.uniform2f(U.uAnchor, u.ax, u.ay);
       gl.uniform4f(U.uView, u.fx, u.fy, u.s, u.sway);
       gl.uniform1f(U.uTime, u.time); gl.uniform1f(U.uBreath, u.breath); gl.uniform1f(U.uCalm, u.calm);
