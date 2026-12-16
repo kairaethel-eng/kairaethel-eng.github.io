@@ -38,6 +38,7 @@ import { echtPoints } from './figur.js';
 import { createStage, glContextTiefe } from './gl.js';
 import { startWahl } from './daten.js';
 import { hausStage, HAUS_MASS, HAUS_LAMPE } from './haus.js';
+import { therapeutStage, TH_MASS, armWinkel } from './therapeut.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -166,7 +167,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   // Entwurf „Fusion“ (?seg=3, Kai 28.11.2026: „03 zieht hinter das Gehirn“): der Gastgeber hängt Kapitel 03 (fus.mitte) zwischen zwei Strecken
   // in dieses Kapitel. Fahrplan und Länge bleiben die von Weg M; die Fahrt hält am Blick 'R1' (Profil am Rückenmark), solange Kapitel 03
   // darüber läuft, und geht danach weiter (Lende → ganze Figur → Leitsatz). Die Bühne blendet aus, solange Kapitel 03 sie verdeckt (hkF).
-  const FUS = HIRN && (/^[34]$/.test(Q.get('seg') || '') || Q.get('tipp') === '1' || /^[12]$/.test(Q.get('heim') || '')) && !!(fus && fus.mitte), FUS_UA = KEYS_HIRN[9][0], FUS_REST = 0.6; // FUS_REST: Kapitel 03 steht noch so hoch im Bild (Anteil), wenn die Fahrt weitergeht
+  const FUS = HIRN && (/^[34]$/.test(Q.get('seg') || '') || Q.get('tipp') === '1' || /^[123]$/.test(Q.get('heim') || '')) && !!(fus && fus.mitte), FUS_UA = KEYS_HIRN[9][0], FUS_REST = 0.6; // FUS_REST: Kapitel 03 steht noch so hoch im Bild (Anteil), wenn die Fahrt weitergeht
   // Entwurf „in der Figur“ (?seg=4): die Bühne blendet nicht aus, sondern bleibt als Hülle um die Wirbelsäule von Kapitel 03 stehen. fus.lage()
   // liefert deren Lage im Fenster (Drehachse x/y in px, Pixel je Einheit, Drehung, Abschnitt). FUS_K = Einheiten der Figur je Einheit der
   // Wirbelsäule, FUS_BY/FUS_Z/FUS_X = Ort ihrer Mitte in der Figur (Grundriss-Höhe, Tiefe, Seite) – mit ?fk= ?fy= ?fz= ?fx= zum Nachmessen.
@@ -181,7 +182,9 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   // Setzt auf der Probe „Tippen“ auf: am Start ist die Leiste aus, die Fahrt durch den Körper beginnt über einen eigenen Knopf.
   // Probe Startbild 2 „Licht an“ (?heim=2, Kai 14.12.2026: „Idee Haus mit Figur gut, Umsetzung noch nicht schön … haue mich vom Hocker“): dasselbe Startbild,
   // aber das Haus ist ein Raum aus Punkten und Licht in der Projektion der Figur (haus.js) – es baut sich auf, dann geht die Lampe an. Texte, Knöpfe, Einstieg wie ?heim=1.
-  const HEIM = FUS4 && /^[12]$/.test(Q.get('heim') || ''), HEIM2 = HEIM && Q.get('heim') === '2';
+  const HEIM = FUS4 && /^[123]$/.test(Q.get('heim') || ''), HEIM2 = HEIM && Q.get('heim') === '2', HEIM3 = HEIM && Q.get('heim') === '3';
+  // Probe Startbild 3 „Die Behandlung“ (?heim=3): t = Zeit des Ablaufs, k = Arm (0 unten … 1 oben), auf = Arm gehoben, bau = Auftritt des Therapeuten
+  const TS = { st: null, t: -1, fix: false, k: 0, auf: 0, bau: 0 };
   const HS = { st: null, t: -1, an: 0, ziel: 1, par: 0, lx: -1, ly: -1, knopf: null, vor: false, hell: null, raum: 1, fig: 1 };
   const TIPP = FUS4 && (Q.get('tipp') === '1' || HEIM);
   const HM = { svg: null, los: null, k: -1, an: false, g: null }, HM_DACH = 0.2; // HM_DACH: Firsthöhe je Hausbreite
@@ -341,6 +344,15 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
       V.A = { fx: 0, fy: 0, s: sH, ax: cx, ay: top + HAUS_MASS.oben * sH };
       HM.g = { cx, floor: top + hoch * sH };
       if (HM.los) { HM.los.style.left = `${fmt(cx)}px`; HM.los.style.top = `${fmt(HM.g.floor + (desk ? 6 : 2))}px`; }
+    } else if (HEIM3) { // Startbild 3: Figur und Therapeut als Paar – die Szene (TH_MASS, Körper-Einheiten um die Körpermitte der Figur) füllt den freien Raum
+      const knopf = desk ? 60 : 46, h1 = $('h1', heroEl), sub = $('.kf-sub', heroEl);
+      const hT = topMode ? heroEl.offsetTop + h1.offsetTop + h1.offsetHeight + 6 : topH + 26, hB = topMode ? heroEl.offsetTop + sub.offsetTop - 6 : H * 0.972;
+      const cx = desk ? W * 0.235 : W / 2, maxW = desk ? Math.min(2 * (cx - 14), W * 0.43) : W - 10;
+      const frei = Math.max(170, hB - hT - knopf), breit = TH_MASS.links + TH_MASS.rechts, hoch = TH_MASS.oben + TH_MASS.unten;
+      const sH = Math.min(maxW / breit, frei / hoch), top = hT + (frei - hoch * sH) / 2;
+      V.A = { fx: (TH_MASS.rechts - TH_MASS.links) / 2, fy: 0, s: sH, ax: cx, ay: top + TH_MASS.oben * sH };
+      HM.g = { cx, floor: top + hoch * sH };
+      if (HM.los) { HM.los.style.left = `${fmt(cx)}px`; HM.los.style.top = `${fmt(HM.g.floor + (desk ? 4 : 0))}px`; }
     } else if (HEIM) { // Startbild: die Figur steht im Haus – Dach und Knopf brauchen Platz, das Haus legt sich um die Figur (nur der Blick A; Schlussbild und Fahrt bleiben)
       const knopf = desk ? 66 : 54, h1 = $('h1', heroEl), sub = $('.kf-sub', heroEl);
       const hT = topMode ? heroEl.offsetTop + h1.offsetTop + h1.offsetHeight + 14 : topH + 24, hB = topMode ? heroEl.offsetTop + sub.offsetTop - 10 : H * 0.965;
@@ -525,6 +537,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
         }
         st = createStage(gl, pts, relaxCv, document.documentElement.dataset.deep || '#3F86B5');
         if (HEIM2) try { HS.st = hausStage(gl); } catch (e) { console.error(e); HS.st = null; }
+        if (HEIM3) try { const haut = d.parts.find((q) => q.id === 'haut/koerper'); TS.st = haut ? therapeutStage(gl, haut) : null; } catch (e) { console.error(e); TS.st = null; }
         echt = true; GEO.echt = { LINES: pts.lines, SPLIT: pts.split };
       } else { // Daten fehlen (oder ?figur=heute in Puls): die Figur von heute
         pts = finePoints({ sp: SP, dust: big ? 26 : 14 });
@@ -768,6 +781,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     if (HEIM2) { // die kursive Zeile wartet von Anfang an auf das Licht (nicht erst ab dem ersten Bild – sonst blitzt sie kurz auf); kommt die Bühne nicht, erscheint sie nach 10 s trotzdem
       root.classList.add('kf-heim2', 'hm-vor'); HS.vor = true; setTimeout(() => { if (HS.t < 0) { HS.vor = false; root.classList.remove('hm-vor'); } }, 10000);
     }
+    else if (HEIM3) root.classList.add('kf-heim3');
     else {
     const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('class', 'kf-hm'); e.setAttribute('aria-hidden', 'true'); e.setAttribute('focusable', 'false');
     e.innerHTML = `<defs><radialGradient id="hmG1" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F6C46E" stop-opacity=".4"/><stop offset=".4" stop-color="#E9A84A" stop-opacity=".16"/><stop offset="1" stop-color="#E09A35" stop-opacity=".045"/></radialGradient><radialGradient id="hmG3"><stop offset="0" stop-color="#FBD68E" stop-opacity=".75"/><stop offset=".35" stop-color="#F0B660" stop-opacity=".22"/><stop offset="1" stop-color="#E09A35" stop-opacity="0"/></radialGradient><radialGradient id="hmG2" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F0B660" stop-opacity=".3"/><stop offset="1" stop-color="#E09A35" stop-opacity="0"/></radialGradient></defs>`
@@ -1057,9 +1071,21 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
       }
       if (hf > 0.004) hausVor = () => HS.st.draw({ W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, tilt: TILT, dpr, px: V.A.s, bau, licht, time: S.time, fade: hf });
     }
+    // Startbild 3: Ablauf über die Zeit – der Therapeut tritt auf (bau), der Arm der Figur hebt sich in seine Hände (auf), dann führt er ihn
+    // langsam auf und ab (k). Mit der Fahrt (hf) sinkt der Arm und der Therapeut tritt zurück. „Animation aus“ zeigt das fertige Bild.
+    let thNach = null, thArm = null;
+    if (HEIM3 && TS.st) {
+      const hf = 1 - smooth(0.03, 0.3, u);
+      if (TS.t < 0) TS.t = 0; else if (!paused && hf > 0.004 && !TS.fix) TS.t += dt;
+      const T = paused ? 99 : TS.t;
+      TS.bau = clamp((T - 0.7) / 2.1); TS.auf = easeIO(clamp((T - 0.9) / 1.8)) * hf;
+      TS.k = paused ? 0.62 : T > 3.4 ? 0.5 - 0.5 * Math.cos(((T - 3.4) * 2 * Math.PI) / 8) : 0;
+      thArm = armWinkel(TS.k, TS.auf);
+      if (hf > 0.004) { const fade = hf * hf; thNach = () => TS.st.draw({ W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, tilt: TILT, dpr, px: V.A.s, k: TS.k, arm: thArm, auf: TS.auf, bau: TS.bau, fade }); }
+    }
     if (st && hk < 1 && (dirty || !paused || Math.abs(S.us - prevUs) > 1e-5 || mixWas !== mixK || kinoWas !== kinoK)) {
       if (relaxDirty) { st.upload(); if (stOld) stOld.upload(); }
-      const common = { klar: FUS4 ? easeIO(FSG.hz) : null, huelle: FUS4 ? FSG.hh : 0, hun: FUS4 ? FSG.hun : null, seg: SEGM || TAFEL || FUS4 ? SEG.f : null, segK: SEGM || TAFEL || FUS4 ? SEG.k : null, segY: SEGM || TAFEL || FUS4 ? SEG.y : null, auf: TAFEL ? TF.auf : null, bunt: BUNT, scharf: SCHARF, lasur: +Q.get('lasur') || 1, W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, time: S.time, breath: S.breath, calm: S.calm, alpha: HEIM2 && HS.st ? HS.fig : 1, dpr, sp: SP, zoom: v.s / V.ref, rel: relV, act: actV, tip: S.tip, pulse: sl ? 0 : 1, nerve: lineK, tilt: TILT, scroll: S.us, ring: 0, ptr: PTR };
+      const common = { klar: FUS4 ? easeIO(FSG.hz) : null, huelle: FUS4 ? FSG.hh : 0, hun: FUS4 ? FSG.hun : null, seg: SEGM || TAFEL || FUS4 ? SEG.f : null, segK: SEGM || TAFEL || FUS4 ? SEG.k : null, segY: SEGM || TAFEL || FUS4 ? SEG.y : null, auf: TAFEL ? TF.auf : null, bunt: BUNT, scharf: SCHARF, lasur: +Q.get('lasur') || 1, W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, time: S.time, breath: S.breath, calm: S.calm, alpha: HEIM2 && HS.st ? HS.fig : 1, dpr, sp: SP, zoom: v.s / V.ref, rel: relV, act: actV, tip: S.tip, pulse: sl ? 0 : 1, nerve: lineK, tilt: TILT, scroll: S.us, ring: 0, ptr: PTR, arm: thArm, nach: thNach };
       if (cur !== welCur) { welCur = cur; if (cur >= 0) welT0 = S.time + 0.35; }
       let lampe = null;
       if (HSTIL === 10 && HB) {
@@ -1196,8 +1222,9 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     onReady: (f) => (ready ? f() : readyFns.push(f)), // Bühne steht (Daten geladen oder Rückfall) – Puls füllt dann Form 0
     cloud: () => (st ? { pts, sp: SP, tilt: TILT } : null), // für Form 0 der Hauptbühne (Puls): dieselben Punkte, derselbe Abstand
     pointer: () => PT, // Zeiger (Bildpunkte der Bühne, Stärke k) – Puls führt damit seine eigenen Bühnen
+    thZeit: (t) => { TS.t = Math.max(0, t); TS.fix = t >= 0; dirty = true; }, // nur zum Prüfen: Zeit des Startbilds 3 festhalten (t < 0 = läuft weiter)
     hausZeit: (t) => { HS.t = Math.max(0, t); HS.fix = t >= 0; dirty = true; }, // nur zum Prüfen: Zeit des Startbilds 2 festhalten (t < 0 = läuft weiter)
-    state: () => ({ haus: HEIM2 ? { t: +HS.t.toFixed(2), an: +HS.an.toFixed(2), ziel: HS.ziel, n: HS.st ? HS.st.count : 0 } : null, stil: mode, mix: +mixK.toFixed(2), kino: +kinoK.toFixed(2), echt, buildMs, sp: +SP.toFixed(2), ptr: +PT.k.toFixed(2), u: +S.u.toFixed(3), us: +S.us.toFixed(3), tip: +S.tip.toFixed(1), cur: S.cur, idle: +S.idle.toFixed(1), act: S.act.map((x) => +x.toFixed(2)), auto: S.auto.map((x) => +x.toFixed(2)), sol: S.sol.map((x) => +x.toFixed(2)), rest: S.rest.map((x) => +x.toFixed(2)), done: S.done.slice(), gl: !!st, n: pts.count, still: still(), handK: +hk.toFixed(2), txt: +S.txt.toFixed(2), satz: SATZ.n, view: S.view && { s: +S.view.s.toFixed(2), ax: Math.round(S.view.ax), ay: Math.round(S.view.ay) } }),
+    state: () => ({ th: HEIM3 ? { t: +TS.t.toFixed(2), k: +TS.k.toFixed(2), auf: +TS.auf.toFixed(2), bau: +TS.bau.toFixed(2), n: TS.st ? TS.st.count : 0 } : null, haus: HEIM2 ? { t: +HS.t.toFixed(2), an: +HS.an.toFixed(2), ziel: HS.ziel, n: HS.st ? HS.st.count : 0 } : null, stil: mode, mix: +mixK.toFixed(2), kino: +kinoK.toFixed(2), echt, buildMs, sp: +SP.toFixed(2), ptr: +PT.k.toFixed(2), u: +S.u.toFixed(3), us: +S.us.toFixed(3), tip: +S.tip.toFixed(1), cur: S.cur, idle: +S.idle.toFixed(1), act: S.act.map((x) => +x.toFixed(2)), auto: S.auto.map((x) => +x.toFixed(2)), sol: S.sol.map((x) => +x.toFixed(2)), rest: S.rest.map((x) => +x.toFixed(2)), done: S.done.slice(), gl: !!st, n: pts.count, still: still(), handK: +hk.toFixed(2), txt: +S.txt.toFixed(2), satz: SATZ.n, view: S.view && { s: +S.view.s.toFixed(2), ax: Math.round(S.view.ax), ay: Math.round(S.view.ay) } }),
     go: (u) => (TIPP ? tpGo(TP_ST.reduce((b, z, i) => (Math.abs(z.u - u) < Math.abs(TP_ST[b].u - u) ? i : b), 0), true) : scrollTo(trackTop() + yVonU(u), false)),
     station: (i, sofort) => { if (TIPP) tpGo(i < 0 ? TP_SP : i, sofort); }, tipp: () => (TIPP ? { st: TP.st, a: +TP.a.toFixed(3), out: +TP.out.toFixed(2), mk: +TP.mk.toFixed(2), n: TP_ST.length } : null), // Probe „Tippen“: Station anfahren (−1 = Wirbelsäule) · Zustand
     tafel: () => TF, // Prüfhilfe: Zustand der Tafel (Auftritt, Kamerafahrt)

@@ -8,6 +8,7 @@
 //     B2 Filmlicht – warmes Führungslicht von vorn links oben, kühle Lichtkante von hinten (Raumfarbe), Rest im Schatten;
 //        an der aktiven Station ein ruhiger Lichtfleck.
 //     B4 Röntgen-Lupe – unter Maus/Finger wird die Haut in einem weichen Kreis durchsichtig, darunter Knochen, Nerven, Muskeln.
+import { POSE_GLSL } from './pose.js';
 const VERT = `#version 300 es
 in vec3 aPos; in vec3 aNrm; in vec4 aRand; in float aSt; in float aHeat; in vec2 aC; in vec4 aN;
 in vec4 aTo;            // nur Nerven-Perlen der Fassungen K, M: Ziel im Leitsatz (x, y in Bildpunkten der Bühne), Verzögerung 0…1, Art (0 vergeht · 1 Schrift · 2 Hervorhebung)
@@ -21,7 +22,7 @@ uniform vec4 uPtr;
 uniform vec3 uStC[4];  // Stationen: Mitte x, y (Körpermitte = 0, y oben), Radius
 uniform sampler2D uRelax;
 uniform vec3 cDeep, cBone, cAmber, cCalm, cLine, cWarm, cRim, cKey;
-out vec3 vCol; out float vA; out float vSize; out float vSoft; out float vOp; out float vCore;
+${POSE_GLSL}out vec3 vCol; out float vA; out float vSize; out float vSoft; out float vOp; out float vCore;
 float pick(vec4 v, float i){ return i < .5 ? v.x : i < 1.5 ? v.y : i < 2.5 ? v.z : v.w; }
 // Farbe je Hirnlappen (Fassung K): Stirn Blau · Zentralregion Grün · Schläfe Bernstein · Scheitel Türkis · Hinterhaupt Sand · Kleinhirn Violettblau · Stamm und Innenfläche hell
 // Aquarell (Stil 11, Kai 27.11.2026: die Anatomie-Bilder in seiner Praxis): sechs Pigmente im Kreis – Gelb, Orange, Karmin, Magenta, Türkis, Grün.
@@ -141,6 +142,7 @@ void main(){
   // den Raum – was am selben Ort liegt, bewegt sich gleich (Äste bleiben an ihrer Bahn); am Rückenmark null, nach außen bis 1,2 Einheiten.
   { float far = smoothstep(2., 46., length(vec2(aPos.x, (aPos.z + 9.) * .6)));
     p += vec3(sin(uTime*.62 + aPos.y*.045 + aPos.z*.05), sin(uTime*.5 + aPos.x*.05) * .5, cos(uTime*.55 + aPos.y*.04 - aPos.x*.045)) * far * 1.2 * uPulse * uNs * isNerve * step(.001, uArea.w); }
+  vec3 nArm = aNrm; p = armPose(p, aPos, nArm); // Probe Startbild 3 (?heim=3): der Therapeut hebt einen Arm der Figur (pose.js, uArmP; sonst ohne Wirkung)
   float z = p.z;
   float cw = cos(uView.w), sw = sin(uView.w);
   p = vec3(cw*p.x + sw*z, p.y - z * uTilt, -sw*p.x + cw*z);
@@ -168,7 +170,7 @@ void main(){
   gl_Position = vec4(s.x/uRes.x*2. - 1., 1. - s.y/uRes.y*2., zf, 1.);
 
   // Licht: Normale nach dem Wiegen; zum Betrachter = facing; Rückseiten verschwinden weich
-  vec3 n = aNrm * (1. - isNerve); // Nerven-Perlen tragen in aNrm die Richtung ihrer Bahn (K, M), keine Flächen-Normale
+  vec3 n = nArm * (1. - isNerve); // Nerven-Perlen tragen in aNrm die Richtung ihrer Bahn (K, M), keine Flächen-Normale
   float hasN = step(.01, dot(n, n));
   vec3 nv = vec3(cw*n.x + sw*n.z, n.y, -sw*n.x + cw*n.z);
   float facing = clamp(nv.z + n.y * uTilt, -1., 1.);
@@ -662,7 +664,9 @@ export function createStage(gl, pts, relaxCanvas, deep = '#44788E') {
       if (u.klar != null) { const k = 1 - u.klar; gl.clearColor(10 / 255 * k, 22 / 255 * k, 27 / 255 * k, k); } // Hülle: der Grund wird durchsichtig, darunter steht die Wirbelsäule von Kapitel 03
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       // Probe Startbild 2 (?heim=2): das Haus zeichnet sich vor der Figur auf dieselbe Fläche (eigenes Programm, haus.js) – danach gilt wieder das Programm der Figur
-      if (u.vor) { u.vor(); gl.useProgram(prog); gl.bindVertexArray(vao); }
+      if (u.vor) u.vor();
+      // immer neu binden: Haus und Therapeut hinterlassen ihr eigenes Programm, auch wenn sie in diesem Bild nicht mehr zeichnen
+      gl.useProgram(prog); gl.bindVertexArray(vao);
       gl.uniform2f(U.uRes, u.W, u.H); gl.uniform2f(U.uAnchor, u.ax, u.ay);
       gl.uniform4f(U.uView, u.fx, u.fy, u.s, u.sway);
       gl.uniform1f(U.uTime, u.time); gl.uniform1f(U.uBreath, u.breath); gl.uniform1f(U.uCalm, u.calm);
@@ -675,8 +679,9 @@ export function createStage(gl, pts, relaxCanvas, deep = '#44788E') {
       gl.uniform1f(U.uQuiet, u.quiet || 0); gl.uniform1f(U.uLight, u.light || 0); gl.uniform1f(U.uGround, u.ground || 0); gl.uniform1f(U.uScanIn, u.scanIn || 0); gl.uniform1f(U.uInner, u.inner || 0); gl.uniform1f(U.uHalf, u.half || 0); gl.uniform1f(U.uLens, u.lens || 0); gl.uniform1f(U.uDense, u.dense || 0); gl.uniform1f(U.uGlass, u.glass || 0.9); gl.uniform1f(U.uAreaK, u.areaK || 0); gl.uniform1f(U.uHirn, u.hirn || 0); gl.uniform1f(U.uShell, u.shell || 0); gl.uniform1f(U.uNs, u.ns || 0); gl.uniform1f(U.uLobe, u.lobe == null ? -1 : u.lobe); gl.uniform1f(U.uAreaI, u.areaI == null ? -1 : u.areaI); gl.uniform1f(U.uSpH, (pts.hirn && pts.hirn.sp) || 0.42); { const B = pts.hirn ? [...pts.hirn.c, pts.hirn.r] : [0, 0, 0, 1]; gl.uniform4f(U.uBC, B[0], B[1], B[2], B[3]); if (U.uMal) gl.uniform4fv(U.uMal, u.mal || MAL0); if (U.uLauf) { const L = u.lauf || [-1, -1, 0, 0]; gl.uniform4f(U.uLauf, L[0], L[1], L[2], 0); const P = u.laufP || [0, 0, 0]; gl.uniform3f(U.uLaufP, P[0], P[1], P[2]); } } { const A = u.area || [0, 0, 0, 0]; gl.uniform4f(U.uArea, A[0], A[1], A[2], A[3]); }
       gl.uniform3fv(U.uStC, u.stc); gl.uniform1f(U.uTxt, u.txt || 0); gl.uniform1f(U.uHStil, u.hstil || 0); gl.uniform1f(U.uKern, u.kern || 1); gl.uniform1f(U.uBunt, u.bunt || 0); gl.uniform1f(U.uScharf, u.scharf || 0); gl.uniform1f(U.uLasur, u.lasur || 1); gl.uniform1f(U.uHuelle, u.huelle || 0); { const N = u.hun || HUN0; gl.uniform2f(U.uHuN, N[0], N[1]); } gl.uniform4fv(U.uSeg, u.seg || SEG0); { const K = u.segK || SEGK0, Y = u.segY || SEGK0, A = u.auf || AUF0; gl.uniform4f(U.uSegK, K[0], K[1], K[2], K[3]); gl.uniform2f(U.uSegY, Y[0], Y[1]); gl.uniform1f(U.uWSp, (pts.hirn && pts.hirn.wSp) || 0.4); gl.uniform4f(U.uAuf, A[0], A[1], A[2], u.hstil === 10 || !(u.solid && pts.hirn && pts.hirn.w0 >= 0) ? 0 : A[3]); } { const L = u.lampe || [0, 0, 0, 0]; gl.uniform4f(U.uLampe, L[0], L[1], L[2], L[3]); gl.uniform1f(U.uLampeS, u.lampeS === undefined ? -99 : u.lampeS); } gl.uniform1f(U.uWelle, u.welle === undefined ? 99 : u.welle);
       gl.uniform4f(U.uPtr, u.ptr[0], u.ptr[1], u.ptr[2], u.ptr[3]);
+      if (u.arm) gl.uniform4fv(U.uArmP, u.arm); else gl.uniform4f(U.uArmP, 0, 0, 0, 0);
       const Hn = u.solid && pts.hirn;
-      if (!Hn) { gl.uniform1f(U.uSolid, 0); gl.drawArrays(gl.POINTS, 0, count); return; }
+      if (!Hn) { gl.uniform1f(U.uSolid, 0); gl.drawArrays(gl.POINTS, 0, count); if (u.nach) u.nach(); return; } // u.nach (?heim=3): der Therapeut zeichnet sich nach der Figur auf dieselbe Fläche (therapeut.js)
       // Fassung K: erst alles vor dem Gehirn (Haut, Knochen) wie gewohnt, dann das Gehirn deckend mit Tiefe,
       // dann der Rest (Leuchten, Bögen, Lichthof, Nerven, Staub) leuchtend darüber – aber hinter dem Gehirn verdeckt
       gl.uniform1f(U.uSolid, 0); gl.drawArrays(gl.POINTS, 0, Hn.b0);
@@ -690,6 +695,7 @@ export function createStage(gl, pts, relaxCanvas, deep = '#44788E') {
         if (count > NV[1]) gl.drawArrays(gl.POINTS, NV[1], count - NV[1]);
       } else gl.drawArrays(gl.POINTS, Hn.b1, count - Hn.b1);
       gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
+      if (u.nach) u.nach();
     },
   };
 }
