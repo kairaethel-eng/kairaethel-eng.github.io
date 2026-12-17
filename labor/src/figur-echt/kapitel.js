@@ -38,7 +38,7 @@ import { echtPoints } from './figur.js';
 import { createStage, glContextTiefe } from './gl.js';
 import { startWahl } from './daten.js';
 import { hausStage, HAUS_MASS, HAUS_LAMPE } from './haus.js';
-import { therapeutStage, TH_MASS, armWinkel } from './therapeut.js';
+import { therapeutStage, TH_MASS, SITZ, SITZ_MASS, posen } from './therapeut.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -167,7 +167,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   // Entwurf „Fusion“ (?seg=3, Kai 28.11.2026: „03 zieht hinter das Gehirn“): der Gastgeber hängt Kapitel 03 (fus.mitte) zwischen zwei Strecken
   // in dieses Kapitel. Fahrplan und Länge bleiben die von Weg M; die Fahrt hält am Blick 'R1' (Profil am Rückenmark), solange Kapitel 03
   // darüber läuft, und geht danach weiter (Lende → ganze Figur → Leitsatz). Die Bühne blendet aus, solange Kapitel 03 sie verdeckt (hkF).
-  const FUS = HIRN && (/^[34]$/.test(Q.get('seg') || '') || Q.get('tipp') === '1' || /^[123]$/.test(Q.get('heim') || '')) && !!(fus && fus.mitte), FUS_UA = KEYS_HIRN[9][0], FUS_REST = 0.6; // FUS_REST: Kapitel 03 steht noch so hoch im Bild (Anteil), wenn die Fahrt weitergeht
+  const FUS = HIRN && (/^[34]$/.test(Q.get('seg') || '') || Q.get('tipp') === '1' || /^[1234]$/.test(Q.get('heim') || '')) && !!(fus && fus.mitte), FUS_UA = KEYS_HIRN[9][0], FUS_REST = 0.6; // FUS_REST: Kapitel 03 steht noch so hoch im Bild (Anteil), wenn die Fahrt weitergeht
   // Entwurf „in der Figur“ (?seg=4): die Bühne blendet nicht aus, sondern bleibt als Hülle um die Wirbelsäule von Kapitel 03 stehen. fus.lage()
   // liefert deren Lage im Fenster (Drehachse x/y in px, Pixel je Einheit, Drehung, Abschnitt). FUS_K = Einheiten der Figur je Einheit der
   // Wirbelsäule, FUS_BY/FUS_Z/FUS_X = Ort ihrer Mitte in der Figur (Grundriss-Höhe, Tiefe, Seite) – mit ?fk= ?fy= ?fz= ?fx= zum Nachmessen.
@@ -182,9 +182,9 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   // Setzt auf der Probe „Tippen“ auf: am Start ist die Leiste aus, die Fahrt durch den Körper beginnt über einen eigenen Knopf.
   // Probe Startbild 2 „Licht an“ (?heim=2, Kai 14.12.2026: „Idee Haus mit Figur gut, Umsetzung noch nicht schön … haue mich vom Hocker“): dasselbe Startbild,
   // aber das Haus ist ein Raum aus Punkten und Licht in der Projektion der Figur (haus.js) – es baut sich auf, dann geht die Lampe an. Texte, Knöpfe, Einstieg wie ?heim=1.
-  const HEIM = FUS4 && /^[123]$/.test(Q.get('heim') || ''), HEIM2 = HEIM && Q.get('heim') === '2', HEIM3 = HEIM && Q.get('heim') === '3';
+  const HEIM = FUS4 && /^[1234]$/.test(Q.get('heim') || ''), HEIM2 = HEIM && Q.get('heim') === '2', HEIM4 = HEIM && Q.get('heim') === '4', HEIM3 = HEIM && (Q.get('heim') === '3' || HEIM4); // HEIM3 = Szene mit Therapeut (Startbild 3 und 4), HEIM4 = die Figur sitzt auf der Liege
   // Probe Startbild 3 „Die Behandlung“ (?heim=3): t = Zeit des Ablaufs, k = Arm (0 unten … 1 oben), auf = Arm gehoben, bau = Auftritt des Therapeuten
-  const TS = { st: null, t: -1, fix: false, k: 0, auf: 0, bau: 0 };
+  const TS = { st: null, haut: null, t: -1, fix: false, k: 0, auf: 0, bau: 0, sitz: 0 };
   const HS = { st: null, t: -1, an: 0, ziel: 1, par: 0, lx: -1, ly: -1, knopf: null, vor: false, hell: null, raum: 1, fig: 1 };
   const TIPP = FUS4 && (Q.get('tipp') === '1' || HEIM);
   const HM = { svg: null, los: null, k: -1, an: false, g: null }, HM_DACH = 0.2; // HM_DACH: Firsthöhe je Hausbreite
@@ -348,9 +348,9 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
       const knopf = desk ? 60 : 46, h1 = $('h1', heroEl), sub = $('.kf-sub', heroEl);
       const hT = topMode ? heroEl.offsetTop + h1.offsetTop + h1.offsetHeight + 6 : topH + 26, hB = topMode ? heroEl.offsetTop + sub.offsetTop - 6 : H * 0.972;
       const cx = desk ? W * 0.235 : W / 2, maxW = desk ? Math.min(2 * (cx - 14), W * 0.43) : W - 10;
-      const frei = Math.max(170, hB - hT - knopf), breit = TH_MASS.links + TH_MASS.rechts, hoch = TH_MASS.oben + TH_MASS.unten;
+      const MS = HEIM4 ? SITZ_MASS : TH_MASS, frei = Math.max(170, hB - hT - knopf), breit = MS.links + MS.rechts, hoch = MS.oben + MS.unten;
       const sH = Math.min(maxW / breit, frei / hoch), top = hT + (frei - hoch * sH) / 2;
-      V.A = { fx: (TH_MASS.rechts - TH_MASS.links) / 2, fy: 0, s: sH, ax: cx, ay: top + TH_MASS.oben * sH };
+      V.A = { fx: (MS.rechts - MS.links) / 2, fy: 0, s: sH, ax: cx, ay: top + MS.oben * sH };
       HM.g = { cx, floor: top + hoch * sH };
       if (HM.los) { HM.los.style.left = `${fmt(cx)}px`; HM.los.style.top = `${fmt(HM.g.floor + (desk ? 4 : 0))}px`; }
     } else if (HEIM) { // Startbild: die Figur steht im Haus – Dach und Knopf brauchen Platz, das Haus legt sich um die Figur (nur der Blick A; Schlussbild und Fahrt bleiben)
@@ -373,7 +373,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
         V['h' + i] = blick(A, A.yaw + (nx - A.yaw) * 0.22, sB * 1.05, o); }); // Ende des Halts: schon ein Stück weitergedreht, etwas näher
       // Am PC sind V.A, V.S und V.E dasselbe Objekt – eigene Kopien, sonst überschreibt die letzte Drehung die erste (so stand die Figur
       // von M am PC beim Start von vorn statt leicht gedreht wie in L; Kai 25.11. nachts: „die Figur hätte ich gerne seitlich wieder gesehen“)
-      V.A = { ...V.A, yaw: VAR.turn }; V.S = { ...V.S, yaw: 0 }; V.E = { ...V.E, yaw: YAW_E };
+      V.A = { ...V.A, yaw: HEIM4 ? SITZ.dreh : VAR.turn }; V.S = { ...V.S, yaw: 0 }; V.E = { ...V.E, yaw: YAW_E };
       // Fahrt am Rückenmark: Blick von der Seite (yaw), Mitte auf dem Rückenmark in der Grundriss-Höhe by, um vor Einheiten zur Brust hin
       const mk = pts.mark || [];
       if (mk.length > 1) {
@@ -537,7 +537,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
         }
         st = createStage(gl, pts, relaxCv, document.documentElement.dataset.deep || '#3F86B5');
         if (HEIM2) try { HS.st = hausStage(gl); } catch (e) { console.error(e); HS.st = null; }
-        if (HEIM3) try { const haut = d.parts.find((q) => q.id === 'haut/koerper'); TS.st = haut ? therapeutStage(gl, haut) : null; } catch (e) { console.error(e); TS.st = null; }
+        if (HEIM3) try { const haut = d.parts.find((q) => q.id === 'haut/koerper'); TS.st = haut ? therapeutStage(gl, haut, { sitz: HEIM4 }) : null; TS.haut = haut; } catch (e) { console.error(e); TS.st = null; }
         echt = true; GEO.echt = { LINES: pts.lines, SPLIT: pts.split };
       } else { // Daten fehlen (oder ?figur=heute in Puls): die Figur von heute
         pts = finePoints({ sp: SP, dust: big ? 26 : 14 });
@@ -1073,19 +1073,20 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     }
     // Startbild 3: Ablauf über die Zeit – der Therapeut tritt auf (bau), der Arm der Figur hebt sich in seine Hände (auf), dann führt er ihn
     // langsam auf und ab (k). Mit der Fahrt (hf) sinkt der Arm und der Therapeut tritt zurück. „Animation aus“ zeigt das fertige Bild.
-    let thNach = null, thArm = null;
+    let thNach = null, thPose = null;
     if (HEIM3 && TS.st) {
       const hf = 1 - smooth(0.03, 0.3, u);
       if (TS.t < 0) TS.t = 0; else if (!paused && hf > 0.004 && !TS.fix) TS.t += dt;
       const T = paused ? 99 : TS.t;
       TS.bau = clamp((T - 0.7) / 2.1); TS.auf = easeIO(clamp((T - 0.9) / 1.8)) * hf;
       TS.k = paused ? 0.62 : T > 3.4 ? 0.5 - 0.5 * Math.cos(((T - 3.4) * 2 * Math.PI) / 8) : 0;
-      thArm = armWinkel(TS.k, TS.auf);
-      if (hf > 0.004) { const fade = hf * hf; thNach = () => TS.st.draw({ W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, tilt: TILT, dpr, px: V.A.s, k: TS.k, arm: thArm, auf: TS.auf, bau: TS.bau, fade }); }
+      TS.sitz = HEIM4 ? hf : 0; // Startbild 4: sie sitzt; mit der Fahrt steht sie auf (Rumpf und Kopf bleiben an ihrem Ort)
+      const Z = posen(TS.haut, { k: TS.k, auf: TS.auf, sitz: TS.sitz }); thPose = Z.fig;
+      if (hf > 0.004) { const fade = hf * hf; thNach = () => TS.st.draw({ W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, tilt: TILT, dpr, px: V.A.s, posen: Z, bau: TS.bau, fade, liege: HEIM4 ? 1 : 0, heim: HEIM4 ? 1 : 0, licht: 1 }); }
     }
     if (st && hk < 1 && (dirty || !paused || Math.abs(S.us - prevUs) > 1e-5 || mixWas !== mixK || kinoWas !== kinoK)) {
       if (relaxDirty) { st.upload(); if (stOld) stOld.upload(); }
-      const common = { klar: FUS4 ? easeIO(FSG.hz) : null, huelle: FUS4 ? FSG.hh : 0, hun: FUS4 ? FSG.hun : null, seg: SEGM || TAFEL || FUS4 ? SEG.f : null, segK: SEGM || TAFEL || FUS4 ? SEG.k : null, segY: SEGM || TAFEL || FUS4 ? SEG.y : null, auf: TAFEL ? TF.auf : null, bunt: BUNT, scharf: SCHARF, lasur: +Q.get('lasur') || 1, W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, time: S.time, breath: S.breath, calm: S.calm, alpha: HEIM2 && HS.st ? HS.fig : 1, dpr, sp: SP, zoom: v.s / V.ref, rel: relV, act: actV, tip: S.tip, pulse: sl ? 0 : 1, nerve: lineK, tilt: TILT, scroll: S.us, ring: 0, ptr: PTR, arm: thArm, nach: thNach };
+      const common = { klar: FUS4 ? easeIO(FSG.hz) : null, huelle: FUS4 ? FSG.hh : 0, hun: FUS4 ? FSG.hun : null, seg: SEGM || TAFEL || FUS4 ? SEG.f : null, segK: SEGM || TAFEL || FUS4 ? SEG.k : null, segY: SEGM || TAFEL || FUS4 ? SEG.y : null, auf: TAFEL ? TF.auf : null, bunt: BUNT, scharf: SCHARF, lasur: +Q.get('lasur') || 1, W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, time: S.time, breath: S.breath, calm: S.calm, alpha: HEIM2 && HS.st ? HS.fig : 1, dpr, sp: SP, zoom: v.s / V.ref, rel: relV, act: actV, tip: S.tip, pulse: sl ? 0 : 1, nerve: lineK, tilt: TILT, scroll: S.us, ring: 0, ptr: PTR, pose: thPose, nach: thNach };
       if (cur !== welCur) { welCur = cur; if (cur >= 0) welT0 = S.time + 0.35; }
       let lampe = null;
       if (HSTIL === 10 && HB) {

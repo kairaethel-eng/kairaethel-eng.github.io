@@ -60,6 +60,18 @@ Verweise der Form „`UEBERGABE.md` ▶ …“ in anderen Dateien, die einen Abs
 
 Merkpunkte, die aus dem Archiv weiter gelten: nach jedem Bau die letzte Ausgabezeile lesen · in CSS-Kommentaren nie den Kommentar-Schluss schreiben · kein Kommentar ans Zeilenende mit Code im Bundle · eine fehlende Hauptgrafik zählt im Prüfstand als FEHLER.
 
+## ▶ 17.12.2026, nachts – „Die Behandlung“ in Etappen (`?heim=4`), Go Kai 1:33
+- **Auftrag:** Kai 1:29 zu `heim=3`: „Na, das geht doch in die richtige Richtung“, dazu seine Gedanken (siehe „Offen“). Auf meine Vorschläge 1:33: „Baue genau in diesen Etappen, wenn eines fertig ist, nehme dir gleich das nächste vor, alle Einzel Etappen hier kurz bereit stellen.“ 1:34: „Bitte auch noch unsere Änderung am Gehirn beachten… aus Screenshot“ (von mir gelesen als sein Gehirn-Vorbild vom 13.12., glatte glänzende Form; kommt in Etappe 3).
+- **Etappe 1 – Sitzbild (`?heim=4`, schaltet `tipp` mit ein; `heim=3` bleibt zum Vergleich):**
+  - Die Figur sitzt am Fußende der Manuthera: Hüfte und Knie gebeugt (Winkel werden gemischt, nicht Orte – kein Einschnüren bei 90 Grad), Rumpf und Kopf bleiben an ihrem Ort (alle Blicke der Fahrt passen weiter), eine Hand ruht auf dem Oberschenkel (`armIK`). Der Therapeut steht neben der Liege und führt den Arm wie in `heim=3`.
+  - **Beide Körper werden jetzt im Shader gestellt** (`pose.js` `POSE_GLSL`/`koerperPose`, Uniforms über `poseSetzen`): Arme (Schulter, Ellbogen, Unterarm-Drehung, Handgelenk, Finger), Beine, Kopf, Rumpf. Die Haltung ist je Bild frei (`therapeut.js` `posen()`), die Hände des Therapeuten werden je Bild neu angelegt. `uArmP` und die zwei vorgerechneten Haltungen gibt es nicht mehr; `heim=3` läuft über denselben Weg.
+  - Liege = `manuFormen` aus `src/manu/formen.js` (dieselbe wie Kapitel 04), in den Raum der Figur gelegt (`liege()`, Maße in `SITZ`), Säule auf Sitzhöhe ausgefahren, zum Kopfende läuft sie aus; ihre Kern-Dreiecke stehen im Tiefenpuffer.
+  - Ein Hauch Zuhause (`zuhause()`): Fenster mit Nacht und Sternen links oben, Hängelampe mit warmem Schein rechts oben – beide im freien Raum neben den Köpfen.
+  - `kapitel.js`: `HEIM4` (`HEIM3` = Szene mit Therapeut, gilt für beide), Layout nach `SITZ_MASS`, Start-Drehung `SITZ.dreh`, `TS.sitz` (mit der Fahrt steht sie auf). `gl.js`: `koerperPose` statt `armPose`, `u.pose`.
+- **Geprüft (Etappe 1):** Im Container mit Software-Grafik, Bilder selbst angesehen: fertiges Bild am Handy 390×692 (Pixeldichte 1 und 2) und 360×640, Tablet 656×1000, PC 1440×900, 1280×600, 1920×1080; Nahbild der gebeugten Beine; Einstieg „Einmal durch den Körper“ bis zum Gehirn-Halt und „Zurück“ an Handy und PC; „Animation aus“; Gegenprobe `heim=3` an Handy und PC (unverändert). Skriptfehler und `sizes.cjs`: siehe Schluss des Abschnitts.
+- **Bekannt:** Sie sitzt hoch (Liege auf Arbeitshöhe, Füße hängen). Beim Start der Fahrt strecken sich die Beine wieder (bis Etappe 3/4 die Fahrt im Sitzen führt). Fenster und Lampe sind mein Vorschlag.
+- **Rückweg:** Schalter weglassen. Ausbau: `liege()`, `zuhause()`, `SITZ*` in `therapeut.js`, `HEIM4` in `kapitel.js`, `heim=4` in `main.js`.
+
 ## ▶ 16.12.2026, abends – Startbild 3 „Die Behandlung“ (`?heim=3`), Auftrag Kai 19:36, Wahl 19:47
 - **Auftrag:** siehe „Offen“. Meine Lesart: Das Startbild darf deutlich anders sein als der Rest, muss aber HOP bleiben; Physiotherapie zeigt am klarsten eine Behandlung. Keine „heilenden, glühenden Hände“ (Leitsatz „Der Körper heilt sich selbst, nicht ich“, HWG): der Therapeut **führt eine Bewegung**.
 - **Geändert (nur mit `?heim=3`; Texte, Knöpfe, Einstieg und Leiste wie `heim=1`/`heim=2`, beide unverändert):**

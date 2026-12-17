@@ -2,7 +2,7 @@
 // Stellt das Hautnetz der Figur (haut/koerper aus figur-echt.bin) in eine Haltung: Arme über Schulter, Ellbogen, Unterarm-Drehung
 // und Handgelenk, dazu Finger, Kopf, Rumpfneigung und Schrittstellung. Daraus entsteht die zweite Gestalt (Therapeut).
 // Die Gewichte sind reine Formeln über die Ruhelage (keine Daten je Ecke) – dieselben Formeln stehen als GLSL in POSE_GLSL,
-// damit der Arm der Punkt-Figur im Shader genauso gehoben wird wie ihr Hautnetz für die Verdeckung.
+// damit die Punkt-Figur im Shader genauso gestellt wird wie ihr Hautnetz für die Verdeckung (seit Startbild 4 auch der Therapeut).
 // Alle Maße in Grundriss-Einheiten der Figur (Körpermitte x = 0, y oben, z zum Betrachter; Sohle −204, Scheitel +204).
 // Gelenke aus den Knochen gemessen (rechte Seite der Daten, x > 0; die andere Seite gespiegelt).
 export const GEL = {
@@ -120,7 +120,8 @@ export function stellePunkt(p0, pose) {
   const b = pose.bein && pose.bein[si];
   if (b) {
     const wl = wLeg(q);
-    if (wl > 0) { if (b.knie) p = mix(p, um(p, GEL.K, rot([1, 0, 0], b.knie)), wShin(q)); p = mix(p, um(p, GEL.H, rot([-1, 0, 0], b.vor || 0)), wl); }
+    // Winkel mischen, nicht Orte: bei großen Winkeln (Sitzen, 90 Grad) bleibt der Querschnitt erhalten, die Beuge wird ein Bogen
+    if (wl > 0) { if (b.knie) p = um(p, GEL.K, rot([1, 0, 0], b.knie * wShin(q))); p = um(p, GEL.H, rot([-1, 0, 0], (b.vor || 0) * wl)); }
   }
   p[0] *= s;
   if (pose.kopf) p = mix(p, um(p, GEL.N, pose.kopf), wHead(q));
@@ -142,26 +143,72 @@ export const vorRumpf = (p, rumpf) => (rumpf ? um(p, GEL.L, rot([1, 0, 0], -rump
 // Spiegeln für die linke Seite (x < 0): Ziel und Richtungen an x = 0 spiegeln, lösen wie rechts
 export const sp = (v) => [-v[0], v[1], v[2]];
 
-// Dieselbe Armhaltung als GLSL (Shader der Figur und Tiefen-Netz): uArmP = (seitlich heben, nach vorn heben, Ellbogen beugen, Seite −1 | +1; 0 = aus).
+// Teil einer Drehung (k = 0 … 1): gleiche Achse, Winkel · k – damit lässt sich jede gelöste Haltung weich ein- und ausblenden
+export function teil(R, k) {
+  if (k >= 1) return R; const w = winkel(R); if (k <= 0 || w < 1e-5) return ID;
+  return rot([R[7] - R[5], R[2] - R[6], R[3] - R[1]], w * k);
+}
+export const armTeil = (a, k) => (a ? { Rs: teil(a.Rs, k), Re: teil(a.Re, k), Rw: teil(a.Rw || ID, k), rho: (a.rho || 0) * k, beuge: (a.beuge || 0) * k } : null);
+
+// Dieselbe Haltung als GLSL (Shader der Figur, des Therapeuten und der Tiefen-Netze). Uniforms setzt poseSetzen():
+//   uPO an/aus · uPA[6] Arme (Schulter, Ellbogen, Handgelenk; erst die Seite x > 0, dann x < 0, im gespiegelten Raum)
+//   uPR Unterarm-Drehung (x > 0, x < 0), Finger schließen (x > 0, x < 0) · uPB Hüfte, Knie (x > 0), Hüfte, Knie (x < 0)
+//   uPK Kopf · uPL Rumpf vornüber
 // r = Ort in der Ruhelage (für die Gewichte), p = Ort (nach kleinen Bewegungen wie dem Atmen), n = Normale; beide werden gestellt.
 const f3 = (v) => `vec3(${v.map((x) => x.toFixed(4)).join(', ')})`;
 export const POSE_GLSL = `
-uniform vec4 uArmP;
+uniform float uPO, uPL; uniform mat3 uPA[6]; uniform mat3 uPK; uniform vec4 uPR, uPB;
 float smP(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
 mat3 rotP(vec3 k, float w){ float c = cos(w), s = sin(w), t = 1. - c;
   return mat3(t*k.x*k.x + c, t*k.x*k.y + s*k.z, t*k.x*k.z - s*k.y,  t*k.x*k.y - s*k.z, t*k.y*k.y + c, t*k.y*k.z + s*k.x,  t*k.x*k.z + s*k.y, t*k.y*k.z - s*k.x, t*k.z*k.z + c); }
-vec3 armPose(vec3 p, vec3 r, inout vec3 n){
-  if (uArmP.w == 0. || r.x * uArmP.w <= 0.) return p;
-  vec3 q = vec3(abs(r.x), r.yz);
-  float xb = 36.3 + max(0., 78. - q.y) * .07, hw = .4 + 4.6 * smP(76., 84., q.y), seite = smP(xb - hw, xb + hw, q.x), wa;
+vec3 rxP(vec3 v, float a){ float c = cos(a), s = sin(a); return vec3(v.x, c*v.y - s*v.z, s*v.y + c*v.z); }
+vec3 koerperPose(vec3 p, vec3 r, inout vec3 n){
+  if (uPO == 0.) return p;
+  vec3 q = vec3(abs(r.x), r.yz); bool li = r.x < 0.; float sg = li ? -1. : 1.;
+  float xb = 36.3 + max(0., 78. - q.y) * .07, hw = .4 + 4.6 * smP(76., 84., q.y), seite = smP(xb - hw, xb + hw, q.x), ua = q.y < 97. ? seite : 0., wa;
   if (q.y < 97.) wa = seite; else { float t = (q.x - ${GEL.S[0].toFixed(1)}) * .985 - (q.y - ${GEL.S[1].toFixed(1)}) * .17; wa = smP(-6., 6., t) * (1. - (1. - seite) * (1. - smP(97., 110., q.y))); }
-  if (wa <= 0.) return p;
-  float sg = sign(r.x), wf = (q.y < 97. ? seite : 0.) * smP(${(GEL.E[1] + 6).toFixed(1)}, ${(GEL.E[1] - 6).toFixed(1)}, q.y);
-  vec3 m = vec3(p.x * sg, p.yz), nm = vec3(n.x * sg, n.yz), E = ${f3(GEL.E)}, S = ${f3(GEL.S)};
-  mat3 Re = rotP(${f3(HR)}, uArmP.z), Rs = rotP(vec3(0., 0., 1.), uArmP.x) * rotP(vec3(-1., 0., 0.), uArmP.y);
-  m = mix(m, Re * (m - E) + E, wf); nm = mix(nm, Re * nm, wf);
-  m = mix(m, Rs * (m - S) + S, wa); nm = mix(nm, Rs * nm, wa);
-  n = vec3(nm.x * sg, nm.yz); return vec3(m.x * sg, m.yz);
+  vec3 m = vec3(p.x * sg, p.yz), nm = vec3(n.x * sg, n.yz);
+  if (wa > 0.) {
+    vec3 E = ${f3(GEL.E)}, S = ${f3(GEL.S)}, W = ${f3(GEL.W)}, A2 = ${f3(A2)}, A3 = ${f3(A3)}, QH = ${f3(QH)};
+    mat3 Rs = li ? uPA[3] : uPA[0], Re = li ? uPA[4] : uPA[1], Rw = li ? uPA[5] : uPA[2];
+    float rho = li ? uPR.y : uPR.x, bg = li ? uPR.w : uPR.z;
+    float wf = ua * smP(${(GEL.E[1] + 6).toFixed(1)}, ${(GEL.E[1] - 6).toFixed(1)}, q.y), wh = ua * smP(${(GEL.W[1] + 3.5).toFixed(1)}, ${(GEL.W[1] - 3.5).toFixed(1)}, q.y);
+    if (wh > 0.) {
+      if (bg != 0.) { float u = dot(q - W, A3), dau = smP(8., 3., -dot(q - W, QH) - 4.); vec3 c2 = W + A3 * ${PIP.toFixed(1)}, c1 = W + A3 * ${MCP.toFixed(1)};
+        mat3 F2 = rotP(QH, -bg * .9), F1 = rotP(QH, -bg); float w2 = smP(${(PIP - 2.5).toFixed(1)}, ${(PIP + 2.5).toFixed(1)}, u) * wh * dau, w1 = smP(${(MCP - 3).toFixed(1)}, ${(MCP + 3).toFixed(1)}, u) * wh * dau;
+        m = mix(m, F2 * (m - c2) + c2, w2); nm = mix(nm, F2 * nm, w2); m = mix(m, F1 * (m - c1) + c1, w1); nm = mix(nm, F1 * nm, w1); }
+      m = mix(m, Rw * (m - W) + W, wh); nm = mix(nm, Rw * nm, wh);
+    }
+    if (wf > 0.) {
+      if (rho != 0.) { mat3 Rr = rotP(A2, rho * clamp(dot(q - E, A2) / ${L2.toFixed(3)}, 0., 1.)); m = mix(m, Rr * (m - E) + E, wf); nm = mix(nm, Rr * nm, wf); }
+      m = mix(m, Re * (m - E) + E, wf); nm = mix(nm, Re * nm, wf);
+    }
+    m = mix(m, Rs * (m - S) + S, wa); nm = mix(nm, Rs * nm, wa);
+  }
+  vec2 b = li ? uPB.zw : uPB.xy;
+  if (b.x != 0. || b.y != 0.) {
+    float mi = smP(0., 9., q.x), wl = smP(0., 1., ((8. - q.y) + (q.x - 18.) * .9) / 34.) * (mi + (1. - mi) * smP(-24., -48., q.y)) * (1. - ua);
+    if (wl > 0.) { vec3 K = ${f3(GEL.K)}, H = ${f3(GEL.H)}; float ws = smP(-86., -102., q.y) * (1. - ua);
+      m = rxP(m - K, b.y * ws) + K; nm = rxP(nm, b.y * ws); m = rxP(m - H, -b.x * wl) + H; nm = rxP(nm, -b.x * wl); }
+  }
+  vec3 o = vec3(m.x * sg, m.yz), no = vec3(nm.x * sg, nm.yz);
+  float wk = smP(146., 160., q.y); if (wk > 0.) { vec3 N = ${f3(GEL.N)}; o = mix(o, uPK * (o - N) + N, wk); no = mix(no, uPK * no, wk); }
+  if (uPL != 0.) { vec3 L = ${f3(GEL.L)}; float rr = smP(12., 62., q.y), wr = rr + (1. - rr) * wa; o = mix(o, rxP(o - L, uPL) + L, wr); no = mix(no, rxP(no, uPL), wr); }
+  n = no; return o;
 }
 `;
+// Haltung an ein Programm geben (pose wie bei stellePunkt; null = keine Haltung). U = Uniform-Orte nach Namen (uPA oder uPA[0]).
+const PM = new Float32Array(54), PKM = new Float32Array(9);
+export function poseSetzen(gl, U, pose) {
+  if (!pose) { gl.uniform1f(U.uPO, 0); return; }
+  const R = [0, 0, 0, 0], B = [0, 0, 0, 0];
+  for (let s = 0; s < 2; s++) {
+    const a = pose.arm && pose.arm[s], b = pose.bein && pose.bein[s];
+    PM.set(a ? a.Rs : ID, s * 27); PM.set(a ? a.Re : ID, s * 27 + 9); PM.set(a && a.Rw ? a.Rw : ID, s * 27 + 18);
+    R[s] = a ? a.rho || 0 : 0; R[2 + s] = a ? a.beuge || 0 : 0; B[s * 2] = b ? b.vor || 0 : 0; B[s * 2 + 1] = b ? b.knie || 0 : 0;
+  }
+  PKM.set(pose.kopf || ID);
+  gl.uniform1f(U.uPO, 1); gl.uniform1f(U.uPL, pose.rumpf || 0);
+  gl.uniformMatrix3fv(U.uPA || U['uPA[0]'], true, PM); gl.uniformMatrix3fv(U.uPK, true, PKM); gl.uniform4fv(U.uPR, R); gl.uniform4fv(U.uPB, B);
+}
 export const unterArmW = unterArm;
