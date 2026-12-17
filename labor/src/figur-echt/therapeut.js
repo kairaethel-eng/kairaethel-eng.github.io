@@ -68,6 +68,34 @@ export function posen(haut, { k = 0, auf = 1, sitz = 0, steh = 0, kopf = 0 } = {
   const th = { arm: [loese(kopf > 0 ? zielMix(z1, AMKOPF.h1, kopf) : z1, 1), loese(kopf > 0 ? zielMix(z2, AMKOPF.h2, kopf) : z2, -1)], rumpf, kopf: M3.mm(M3.rot([1, 0, 0], 14 * deg), M3.rot([0, 1, 0], -18 * deg)), bein: [{ vor: 10 * deg, knie: 8 * deg }, { vor: -9 * deg, knie: 4 * deg }] };
   return { fig, th, ort: [t[0], t[1], t[2], psi] };
 }
+// Etappe 4 („Die Hand wandert die Wirbelsäule hinunter“): im Blick auf die Wirbelsäule ist vom Therapeuten nur die Hand mit dem Unterarm
+// zu sehen. Die Haltung des Arms ist fest (flache Hand, Finger nach oben); der ganze Körper wird so verschoben, dass die Handfläche auf
+// der Höhe y am Rücken der Figur liegt – die Hand gleitet, ohne dass sich der Arm neu beugt. rueckenZ: hinterste Hautlinie über der Wirbelsäule.
+const HAND = { ziel: [12, 118, 62], nrm: [0, 0, 1], fin: [0, 1, 0.06], pol: [0.5, -1, -0.5], auto: 0.3, beuge: 0.12 };
+let ruecken = null, handArm = null;
+export function rueckenZ(haut, y) {
+  if (!ruecken || ruecken.haut !== haut) {
+    const y0 = -30, dy = 4, n = 56, z = new Float32Array(n).fill(1e9), p = haut.pos;
+    for (let i = 0; i < p.length; i += 3) { if (Math.abs(p[i]) > 9) continue; const k = Math.round((p[i + 1] - y0) / dy); if (k >= 0 && k < n && p[i + 2] < z[k]) z[k] = p[i + 2]; }
+    for (let k = 0; k < n; k++) if (z[k] > 1e8) z[k] = k ? z[k - 1] : -20;
+    ruecken = { haut, y0, dy, n, z };
+  }
+  const f = Math.min(ruecken.n - 1.001, Math.max(0, (y - ruecken.y0) / ruecken.dy)), k = Math.floor(f);
+  return ruecken.z[k] + (ruecken.z[k + 1] - ruecken.z[k]) * (f - k);
+}
+export function handPosen(haut, y) {
+  if (!handArm) handArm = armIK(HAND);
+  return { fig: null, th: { arm: [handArm, null] }, ort: [-HAND.ziel[0], y - HAND.ziel[1], rueckenZ(haut, y) - HAND.ziel[2] - 1.2, 0] };
+}
+// Etappe 5 (Schlussbild zum Leitsatz „Der Körper heilt sich selbst, nicht ich.“): der Therapeut ist einen Schritt zurückgetreten, die Hände
+// hängen; die Figur steht allein und hebt ihren Arm selbst (k: 0 … 1 wie beim geführten Arm). Die Figur wird hier als zweite Gestalt aus
+// Punkten gezeichnet (kühl, ohne Kleidung) – ihr eigenes Bild ist am Ende der Strecke nur noch ein Hauch.
+export function schlussPosen(k = 0) {
+  // sie hebt den Arm, der dem Betrachter zugewandt ist, nach vorn und etwas zur Seite – im Seitenblick des Schlussbilds gut zu sehen
+  const fig = { arm: [armFrei({ ab: (16 + 22 * k) * deg, vor: (12 + 62 * k) * deg, ell: (10 + 8 * k) * deg }), null] };
+  const th = { arm: [null, null], kopf: M3.rot([0, 1, 0], -12 * deg), bein: [{ vor: 5 * deg, knie: 3 * deg }, { vor: -4 * deg, knie: 2 * deg }] };
+  return { fig, th, ort: [-104, 0, -74, TH.psi * deg] }; // hinter ihr, so nah, dass er auch am PC ganz im Bild steht (die Figur steht dort groß am linken Rand)
+}
 // Kleidung nach der Ruhelage: 0 Haut · 1 Kasack · 2 Hose · 3 Schuh · 4 Saum
 function kleid(p) {
   const q = [Math.abs(p[0]), p[1], p[2]], y = q[1], arm = unterArmW(q) > 0.5;
@@ -155,7 +183,7 @@ vec3 dreh(vec3 p){ float c = cos(uOrt.w), s = sin(uOrt.w); return vec3(c*p.x + s
 ` + POSE_GLSL;
 const VERT = KOPF + `
 in vec3 aPos; in vec3 aNrm; in vec4 aInf;
-uniform float uDpr, uBau, uFade, uGr, uLiege, uHeim, uLicht, uMax;
+uniform float uDpr, uBau, uFade, uGr, uLiege, uHeim, uLicht, uMax; uniform vec4 uHand; uniform float uArt, uOhne; // uArt 1: die Figur als kühle Gestalt (Schlussbild) · uOhne 1: ohne Boden, Liege, Zuhause // uHand (Etappe 4): x an · y Seite des Arms · z, w: der Unterarm blendet zwischen diesen Höhen der Ruhelage ein
 out vec3 vCol; out float vSize; out float vSoft;
 void main(){
   float kl = aInf.x, cw = cos(uView.w), sw = sin(uView.w);
@@ -180,7 +208,7 @@ void main(){
       col = mix(vec3(.5, .56, .6), bern, uLicht) * (linie ? .9 : .28 + .9 * rim); a = aInf.y * uHeim * (linie ? .6 : .85); gr = linie ? 1.2 : 1.35; }
     else { bool mond = aInf.y > 1.5; col = mond ? vec3(.3, .46, .78) : mix(bern, vec3(1., .95, .85), aNrm.z); a = aNrm.x * uHeim * (mond ? 1. : uLicht); vSoft = 1.; tief = mond ? 0. : 6.; }
     vec3 q = blick(aPos);
-    vCol = col * a * uFade; vSize = vSoft > .5 ? clamp(aNrm.y * uView.z * uDpr, 2., uMax) : max(1.6, gr * uDpr);
+    vCol = col * a * uFade * (1. - uHand.x) * (1. - uOhne); vSize = vSoft > .5 ? clamp(aNrm.y * uView.z * uDpr, 2., uMax) : max(1.6, gr * uDpr);
     gl_Position = dot(vCol, vec3(1.)) < .004 ? vec4(2., 2., 2., 1.) : vec4(bild(q), clamp((-q.z - tief) / 400., -.99, .99), 1.);
     gl_PointSize = vSize; return;
   }
@@ -197,7 +225,10 @@ void main(){
   vec3 base = kl < .5 ? haut : kl < 1.5 ? hell : kl < 2.5 ? vec3(.52, .6, .63) : kl < 3.5 ? hell * .8 : hell;
   float staerke = kl < .5 ? 1.05 : kl < 1.5 ? .9 : kl < 2.5 ? .7 : kl < 3.5 ? .8 : 1.4;
   vec3 col = base * (.15 + .4 * key) + mix(base, bern, .5) * rim * .95;
+  if (uArt > .5) { vec3 kuehl = mix(vec3(.24, .56, .66), vec3(.93, .9, .84), key); col = kuehl * (.12 + .5 * key) + mix(kuehl, vec3(.7, .9, .95), .5) * rim * .9; staerke = .95; }
   float a = staerke * li * uFade * smoothstep(-.2, .05, facing);
+  { float xb = mix(46., 35., smoothstep(30., 55., aPos.y)); // Grenze zum Rumpf: neben der Hüfte liegt die Hand weiter außen als der Oberschenkel
+    a *= mix(1., step(0., aPos.x * uHand.y) * smoothstep(xb - 2., xb + 2., abs(aPos.x)) * step(-48., aPos.y) * step(aPos.y, 80.) * (1. - smoothstep(uHand.z, uHand.w, aPos.y)), uHand.x); }
   vCol = col * a; vSize = max(1.6, uGr * uDpr);
   gl_Position = dot(vCol, vec3(1.)) < .004 ? vec4(2., 2., 2., 1.) : vec4(bild(q), clamp((-q.z - 2.8) / 400., -.99, .99), 1.);
   gl_PointSize = vSize;
@@ -254,6 +285,30 @@ export function therapeutStage(gl, haut, opt = {}) {
     draw(u) {
       if (!vaoP || Math.abs(u.px / px0 - 1) > 0.06) neu(u.px);
       const Z = u.posen;
+      if (u.schluss) { // Etappe 5: beide Gestalten mit Tiefe, dazu nur der Boden
+        gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
+        gl.colorMask(false, false, false, false); gl.disable(gl.BLEND);
+        gl.useProgram(T.p); blick(T, u); gl.bindVertexArray(vaoN);
+        poseSetzen(gl, T.U, Z.th); gl.uniform4fv(T.U.uOrt, Z.ort); gl.drawElements(gl.TRIANGLES, nI, gl.UNSIGNED_INT, 0);
+        poseSetzen(gl, T.U, Z.fig); gl.uniform4f(T.U.uOrt, 0, 0, 0, 0); gl.drawElements(gl.TRIANGLES, nI, gl.UNSIGNED_INT, 0);
+        gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.depthMask(false);
+        gl.useProgram(P.p); blick(P, u);
+        gl.uniform1f(P.U.uDpr, u.dpr); gl.uniform1f(P.U.uBau, 1); gl.uniform1f(P.U.uFade, u.fade); gl.uniform1f(P.U.uLiege, 0); gl.uniform1f(P.U.uHeim, 0); gl.uniform1f(P.U.uLicht, 1); gl.uniform1f(P.U.uMax, maxPt);
+        gl.uniform1f(P.U.uGr, (u.px >= 1.25 ? 1.55 : 1.25) * Math.min(2, Math.max(0.8, u.s / u.px))); gl.uniform4f(P.U.uHand, 0, 1, 0, 1);
+        gl.bindVertexArray(vaoP);
+        poseSetzen(gl, P.U, Z.th); gl.uniform4fv(P.U.uOrt, Z.ort); gl.uniform1f(P.U.uArt, 0); gl.uniform1f(P.U.uOhne, 0); gl.drawArrays(gl.POINTS, 0, count);
+        poseSetzen(gl, P.U, Z.fig); gl.uniform4f(P.U.uOrt, 0, 0, 0, 0); gl.uniform1f(P.U.uArt, 1); gl.uniform1f(P.U.uOhne, 1); gl.drawArrays(gl.POINTS, 0, count);
+        gl.uniform1f(P.U.uArt, 0); gl.uniform1f(P.U.uOhne, 0);
+        gl.bindVertexArray(null); gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
+        return;
+      }
+      if (u.nurHand) { // Etappe 4: nur Hand und Unterarm, leuchtend über der Hülle (keine Tiefe – die Figur ist dort durchscheinend)
+        gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.useProgram(P.p); blick(P, u); poseSetzen(gl, P.U, Z.th); gl.uniform4fv(P.U.uOrt, Z.ort);
+        gl.uniform1f(P.U.uDpr, u.dpr); gl.uniform1f(P.U.uBau, 1); gl.uniform1f(P.U.uFade, u.fade); gl.uniform1f(P.U.uLiege, 0); gl.uniform1f(P.U.uHeim, 0); gl.uniform1f(P.U.uLicht, 1); gl.uniform1f(P.U.uMax, maxPt);
+        gl.uniform1f(P.U.uGr, (u.px >= 1.25 ? 1.55 : 1.25) * Math.min(4.2, Math.max(1, 0.86 * u.s / u.px))); gl.uniform4f(P.U.uHand, 1, 1, 26, 60); // die Punkte wachsen mit dem Maßstab des Blicks – die Hand bleibt geschlossen
+        gl.bindVertexArray(vaoP); gl.drawArrays(gl.POINTS, 0, count); gl.bindVertexArray(null);
+        return;
+      }
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.colorMask(false, false, false, false); gl.disable(gl.BLEND);
       gl.useProgram(T.p); blick(T, u); gl.bindVertexArray(vaoN);
@@ -263,7 +318,7 @@ export function therapeutStage(gl, haut, opt = {}) {
       gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.depthMask(false);
       gl.useProgram(P.p); blick(P, u); poseSetzen(gl, P.U, Z.th); gl.uniform4fv(P.U.uOrt, Z.ort);
       gl.uniform1f(P.U.uDpr, u.dpr); gl.uniform1f(P.U.uBau, u.bau); gl.uniform1f(P.U.uFade, u.fade); gl.uniform1f(P.U.uLiege, u.liege || 0); gl.uniform1f(P.U.uHeim, u.heim || 0); gl.uniform1f(P.U.uLicht, u.licht === undefined ? 1 : u.licht); gl.uniform1f(P.U.uMax, maxPt);
-      gl.uniform1f(P.U.uGr, u.px >= 1.25 ? 1.55 : 1.25);
+      gl.uniform1f(P.U.uGr, u.px >= 1.25 ? 1.55 : 1.25); gl.uniform4f(P.U.uHand, 0, 1, 0, 1);
       gl.bindVertexArray(vaoP); gl.drawArrays(gl.POINTS, 0, count);
       gl.bindVertexArray(null); gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
     },
