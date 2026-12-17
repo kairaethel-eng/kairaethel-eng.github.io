@@ -338,7 +338,7 @@ export function echtPoints({ sp = 1.6, dust = 26, data, detail = false, hirn = f
   // 3 Scheitel · 4 Hinterhaupt · 5 Kleinhirn · 6 Stamm); dazu je Punkt die Tiefe unter der Hüllfläche (nfo.z: Furchen dunkel, Windungen hell)
   const fine = hirn && data.parts.some((q) => q.kind === 'brain2');
   const LOBE = { stirn: 0, zentral: 1, schlaefe: 2, scheitel: 3, hinterhaupt: 4, kleinhirn: 5, stamm: 6, innen: 7 }, lobes = []; // 7 = Innenfläche (Gürtelwindung, Insel, Schnittfläche)
-  const b0 = St.length; let b1 = b0, dup0 = b0, hirnInfo = null;
+  const b0 = St.length; let b1 = b0, dup0 = b0, hirnInfo = null, m0 = -1; // m0: Ende der feinen Gehirn-Punkte (danach das Rückenmark) – das glatte Gehirn ersetzt nur sie
   // Versatz der Nervenbahnen zum feinen Hirnstamm (nur Fassungen mit feinem Gehirn; VS wird beim Rückenmark gesetzt): Rückenmark und
   // Wurzeln sitzen damit genau unter dem Stamm und laufen weiter unten in die unveränderten Bahnen
   let VS = null;
@@ -370,6 +370,7 @@ export function echtPoints({ sp = 1.6, dust = 26, data, detail = false, hirn = f
     let lo = 1e9; for (const q of stem) if (q[1] < lo) lo = q[1];
     // (der ausgefranste untere Rand des Stamms entfällt – dort sitzt das Rückenmark)
     for (const [x, y, z, nx, ny, nz, ao, lb] of all) { if (ao > 0.9 || (mitMark && lb === 6 && y < lo + 1.4)) continue; const by = BODY_H / 2 - y; put(x, y, z, nx, ny, nz, 2, CROWN + (by - CROWN) * 0.72, ao, 0.6, { st: -1, h: 0, cx: lb, cy: 0 }); }
+    m0 = St.length;
     // Rückenmark als Körper (25.11.2026 abends, Kai: „Nervensystem/Rückenmark gerne bis unten an die Bildschirmkante“): ein Schlauch entlang
     // der Bahn „Rückenmark“ (data.head.nerves[0], an echten Landmarken gerechnet). Er setzt am unteren Ende des feinen Hirnstamms an (Mitte
     // und Radius aus dessen Punkten), läuft auf Lage und Radius der Bahn zu und endet im Kegel. Ordnung wie überall: Zeilen quer in gleichem
@@ -455,7 +456,7 @@ export function echtPoints({ sp = 1.6, dust = 26, data, detail = false, hirn = f
     });
     // Art 11 Lichthof: ein großer weicher Punkt hinter dem Gehirn (scheint zwischen den Punkten durch)
     put(C[0], C[1], C[2], 0, 0, 0, 11, R, 0, 0);
-    hirnInfo = { b0, b1, w0, wSp: spW, c: C, r: R, sp: spBr };
+    hirnInfo = { b0, b1, w0, m0, wSp: spW, c: C, r: R, sp: spBr };
   }
   // A4 Muskeln der Stationen: Spannung sitzt im Muskel (Nacken: Trapezius absteigend + Levator scapulae; Hüfte: Gluteus medius, Piriformis, Psoas)
   const spM = clamp(sp * 0.8, 0.9, 2);

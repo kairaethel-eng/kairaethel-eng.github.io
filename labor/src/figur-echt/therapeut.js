@@ -41,13 +41,23 @@ function ruheArm(haut) {
 }
 // Haltungen je Bild. k = Arm der Figur (0 unten … 1 oben), auf = wie weit der Arm schon gehoben ist, sitz = wie weit sie sitzt (0 … 1),
 // steh = wie weit sie noch vor der Liege steht (Ankommen: 1 → 0, während sie sich setzt)
-export function posen(haut, { k = 0, auf = 1, sitz = 0, steh = 0 } = {}) {
+// kopf (0 … 1, Etappe 3): der Therapeut lässt ihren Arm sinken und legt die Hände an ihren Kopf – eine an den Hinterkopf, eine an die
+// Schläfe; er tritt dazu ein Stück näher. Die Ziele der Hände wandern in einem flachen Bogen (nicht durch ihre Schulter).
+export const AMKOPF = {
+  h1: { ziel: [-5, 177, -27.5], nrm: [0.12, 0.1, 1], fin: [0.5, 0.8, 0.15], pol: [-0.4, -0.7, -0.6], auto: 0.5, beuge: 0.35, bogen: [-6, 2, -10] },
+  h2: { ziel: [-19.5, 184, 3], nrm: [1, 0, 0.12], fin: [0.1, 0.3, 0.95], pol: [-0.6, -0.8, 0.1], auto: 0.5, beuge: 0.3, bogen: [-16, 0, 10] },
+  schritt: [20, 0, 14], rumpf: 4,
+};
+const mixV = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+const zielMix = (a, b, k) => { const h = Math.sin(Math.PI * k); return { ziel: mixV(a.ziel, b.ziel, k).map((v, i) => v + b.bogen[i] * h), nrm: mixV(a.nrm, b.nrm, k), fin: mixV(a.fin, b.fin, k), pol: mixV(a.pol, b.pol, k), auto: a.auto + (b.auto - a.auto) * k, beuge: a.beuge + (b.beuge - a.beuge) * k }; };
+export function posen(haut, { k = 0, auf = 1, sitz = 0, steh = 0, kopf = 0 } = {}) {
+  auf *= 1 - kopf;
   const ab = (TH.ab0 + (TH.ab1 - TH.ab0) * k) * deg * auf, vor = TH.vor * deg * auf, ell = TH.ell * deg * auf;
   const fig = { arm: [sitz > 0 ? armTeil(ruheArm(haut), sitz) : null, armFrei({ ab, vor, ell })] };
   if (sitz > 0) fig.bein = [0, 1].map((s) => ({ vor: SITZ.hueft[s] * deg * sitz, knie: SITZ.knie[s] * deg * sitz }));
   if (steh > 0) fig.versatz = [0, 0, SITZ.steh * steh];
   const pp = (p) => stellePunkt(p, fig);
-  const psi = TH.psi * deg, t = TH.t, rumpf = TH.rumpf * deg;
+  const psi = TH.psi * deg, t = TH.t.map((v, i) => v + AMKOPF.schritt[i] * kopf), rumpf = (TH.rumpf + AMKOPF.rumpf * kopf) * deg;
   const Ry = M3.rot([0, 1, 0], psi), RyT = M3.tr(Ry), Rr = M3.rot([1, 0, 0], -rumpf);
   const lokal = (w) => vorRumpf(M3.mv(RyT, [w[0] - t[0], w[1] - t[1], w[2] - t[2]]), rumpf), lokR = (v) => M3.mv(Rr, M3.mv(RyT, v));
   // Ziele an der gestellten Figur: oben auf der Schulter, unter dem Unterarm
@@ -55,7 +65,7 @@ export function posen(haut, { k = 0, auf = 1, sitz = 0, steh = 0 } = {}) {
   const z1 = { ziel: schulter, nrm: [0.1, -1, 0.15], fin: [0.6, -0.25, 0.75], pol: [-0.3, -0.6, -0.8], auto: 0.6, beuge: 0.3 };
   const z2 = { ziel: [unter[0], unter[1] - 7, unter[2]], nrm: [0.25, 1, 0], fin: [0.6, 0, 0.5], pol: [-0.5, -1, 0.3], auto: 0.8, beuge: 0.4 };
   const loese = (z, s) => { const m = (v) => (s < 0 ? sp(v) : v); return armIK({ ziel: m(lokal(z.ziel)), nrm: m(lokR(z.nrm)), fin: m(lokR(z.fin)), pol: m(lokR(z.pol)), beuge: z.beuge, auto: z.auto }); };
-  const th = { arm: [loese(z1, 1), loese(z2, -1)], rumpf, kopf: M3.mm(M3.rot([1, 0, 0], 14 * deg), M3.rot([0, 1, 0], -18 * deg)), bein: [{ vor: 10 * deg, knie: 8 * deg }, { vor: -9 * deg, knie: 4 * deg }] };
+  const th = { arm: [loese(kopf > 0 ? zielMix(z1, AMKOPF.h1, kopf) : z1, 1), loese(kopf > 0 ? zielMix(z2, AMKOPF.h2, kopf) : z2, -1)], rumpf, kopf: M3.mm(M3.rot([1, 0, 0], 14 * deg), M3.rot([0, 1, 0], -18 * deg)), bein: [{ vor: 10 * deg, knie: 8 * deg }, { vor: -9 * deg, knie: 4 * deg }] };
   return { fig, th, ort: [t[0], t[1], t[2], psi] };
 }
 // Kleidung nach der Ruhelage: 0 Haut · 1 Kasack · 2 Hose · 3 Schuh · 4 Saum

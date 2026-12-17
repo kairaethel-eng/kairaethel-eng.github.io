@@ -688,7 +688,12 @@ export function createStage(gl, pts, relaxCanvas, deep = '#44788E') {
       gl.uniform1f(U.uSolid, 0); gl.drawArrays(gl.POINTS, 0, Hn.b0);
       const glas = u.hstil === 10; // Laterne: das Gehirn leuchtend und durchscheinend, ohne Tiefe
       if (!glas) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(U.uSolid, 1); }
-      if (!((u.huelle || 0) > 0.999 && u.hun && u.hun[0] > 0.995)) { const w0 = !glas && Hn.w0 >= 0 && u.auf && u.auf[3] > 0.004 ? Hn.w0 : Hn.b0; gl.drawArrays(gl.POINTS, w0, Hn.b1 - w0); } // Hülle (?seg=4): Gehirn und Rückenmark sind unsichtbar – gar nicht erst rechnen // Nahblick der Tafel: auch die Wirbelsäule deckend
+      if (!((u.huelle || 0) > 0.999 && u.hun && u.hun[0] > 0.995)) { const w0 = !glas && Hn.w0 >= 0 && u.auf && u.auf[3] > 0.004 ? Hn.w0 : Hn.b0;
+        if (u.glatt && !glas && Hn.m0 > Hn.b0) { // glattes Gehirn (hirnglatt.js): die Fläche steht an der Stelle der feinen Gehirn-Punkte, das Rückenmark bleibt aus Punkten
+          if (w0 < Hn.b0) gl.drawArrays(gl.POINTS, w0, Hn.b0 - w0);
+          u.glatt(); gl.useProgram(prog); gl.bindVertexArray(vao);
+          gl.drawArrays(gl.POINTS, Hn.m0, Hn.b1 - Hn.m0);
+        } else gl.drawArrays(gl.POINTS, w0, Hn.b1 - w0); } // Hülle (?seg=4): Gehirn und Rückenmark sind unsichtbar – gar nicht erst rechnen // Nahblick der Tafel: auch die Wirbelsäule deckend
       if (!glas) { gl.enable(gl.BLEND); gl.depthMask(false); gl.uniform1f(U.uSolid, 0); }
       if (vaoN) { // Nerven-Perlen mit ihrem Ziel (eigener Satz von Attributen), davor und danach der Rest
         if (NV[0] > Hn.b1) gl.drawArrays(gl.POINTS, Hn.b1, NV[0] - Hn.b1);
