@@ -126,6 +126,7 @@ export function stellePunkt(p0, pose) {
   p[0] *= s;
   if (pose.kopf) p = mix(p, um(p, GEL.N, pose.kopf), wHead(q));
   if (pose.rumpf) p = mix(p, um(p, GEL.L, rot([1, 0, 0], pose.rumpf)), wRumpf(q));
+  if (pose.versatz) p = add(p, pose.versatz);
   return p;
 }
 // Punkt mit Normale stellen (Normale über einen kleinen Schritt entlang der Normale)
@@ -153,11 +154,11 @@ export const armTeil = (a, k) => (a ? { Rs: teil(a.Rs, k), Re: teil(a.Re, k), Rw
 // Dieselbe Haltung als GLSL (Shader der Figur, des Therapeuten und der Tiefen-Netze). Uniforms setzt poseSetzen():
 //   uPO an/aus · uPA[6] Arme (Schulter, Ellbogen, Handgelenk; erst die Seite x > 0, dann x < 0, im gespiegelten Raum)
 //   uPR Unterarm-Drehung (x > 0, x < 0), Finger schließen (x > 0, x < 0) · uPB Hüfte, Knie (x > 0), Hüfte, Knie (x < 0)
-//   uPK Kopf · uPL Rumpf vornüber
+//   uPK Kopf · uPL Rumpf vornüber · uPV Versatz der ganzen Gestalt (Einheiten)
 // r = Ort in der Ruhelage (für die Gewichte), p = Ort (nach kleinen Bewegungen wie dem Atmen), n = Normale; beide werden gestellt.
 const f3 = (v) => `vec3(${v.map((x) => x.toFixed(4)).join(', ')})`;
 export const POSE_GLSL = `
-uniform float uPO, uPL; uniform mat3 uPA[6]; uniform mat3 uPK; uniform vec4 uPR, uPB;
+uniform float uPO, uPL; uniform mat3 uPA[6]; uniform mat3 uPK; uniform vec4 uPR, uPB; uniform vec3 uPV;
 float smP(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
 mat3 rotP(vec3 k, float w){ float c = cos(w), s = sin(w), t = 1. - c;
   return mat3(t*k.x*k.x + c, t*k.x*k.y + s*k.z, t*k.x*k.z - s*k.y,  t*k.x*k.y - s*k.z, t*k.y*k.y + c, t*k.y*k.z + s*k.x,  t*k.x*k.z + s*k.y, t*k.y*k.z - s*k.x, t*k.z*k.z + c); }
@@ -194,11 +195,11 @@ vec3 koerperPose(vec3 p, vec3 r, inout vec3 n){
   vec3 o = vec3(m.x * sg, m.yz), no = vec3(nm.x * sg, nm.yz);
   float wk = smP(146., 160., q.y); if (wk > 0.) { vec3 N = ${f3(GEL.N)}; o = mix(o, uPK * (o - N) + N, wk); no = mix(no, uPK * no, wk); }
   if (uPL != 0.) { vec3 L = ${f3(GEL.L)}; float rr = smP(12., 62., q.y), wr = rr + (1. - rr) * wa; o = mix(o, rxP(o - L, uPL) + L, wr); no = mix(no, rxP(no, uPL), wr); }
-  n = no; return o;
+  n = no; return o + uPV;
 }
 `;
 // Haltung an ein Programm geben (pose wie bei stellePunkt; null = keine Haltung). U = Uniform-Orte nach Namen (uPA oder uPA[0]).
-const PM = new Float32Array(54), PKM = new Float32Array(9);
+const PM = new Float32Array(54), PKM = new Float32Array(9), NULL3 = [0, 0, 0];
 export function poseSetzen(gl, U, pose) {
   if (!pose) { gl.uniform1f(U.uPO, 0); return; }
   const R = [0, 0, 0, 0], B = [0, 0, 0, 0];
@@ -209,6 +210,6 @@ export function poseSetzen(gl, U, pose) {
   }
   PKM.set(pose.kopf || ID);
   gl.uniform1f(U.uPO, 1); gl.uniform1f(U.uPL, pose.rumpf || 0);
-  gl.uniformMatrix3fv(U.uPA || U['uPA[0]'], true, PM); gl.uniformMatrix3fv(U.uPK, true, PKM); gl.uniform4fv(U.uPR, R); gl.uniform4fv(U.uPB, B);
+  gl.uniformMatrix3fv(U.uPA || U['uPA[0]'], true, PM); gl.uniformMatrix3fv(U.uPK, true, PKM); gl.uniform4fv(U.uPR, R); gl.uniform4fv(U.uPB, B); gl.uniform3fv(U.uPV, pose.versatz || NULL3);
 }
 export const unterArmW = unterArm;

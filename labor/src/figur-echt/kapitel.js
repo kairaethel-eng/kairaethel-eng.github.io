@@ -184,7 +184,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   // aber das Haus ist ein Raum aus Punkten und Licht in der Projektion der Figur (haus.js) – es baut sich auf, dann geht die Lampe an. Texte, Knöpfe, Einstieg wie ?heim=1.
   const HEIM = FUS4 && /^[1234]$/.test(Q.get('heim') || ''), HEIM2 = HEIM && Q.get('heim') === '2', HEIM4 = HEIM && Q.get('heim') === '4', HEIM3 = HEIM && (Q.get('heim') === '3' || HEIM4); // HEIM3 = Szene mit Therapeut (Startbild 3 und 4), HEIM4 = die Figur sitzt auf der Liege
   // Probe Startbild 3 „Die Behandlung“ (?heim=3): t = Zeit des Ablaufs, k = Arm (0 unten … 1 oben), auf = Arm gehoben, bau = Auftritt des Therapeuten
-  const TS = { st: null, haut: null, t: -1, fix: false, k: 0, auf: 0, bau: 0, sitz: 0 };
+  const TS = { st: null, haut: null, t: -1, fix: false, k: 0, auf: 0, bau: 0, sitz: 0, steh: 0, intro: 1, heim: 1, liege: 1, licht: 1, raum: 1, vor: false, hell: true, kurz: false };
   const HS = { st: null, t: -1, an: 0, ziel: 1, par: 0, lx: -1, ly: -1, knopf: null, vor: false, hell: null, raum: 1, fig: 1 };
   const TIPP = FUS4 && (Q.get('tipp') === '1' || HEIM);
   const HM = { svg: null, los: null, k: -1, an: false, g: null }, HM_DACH = 0.2; // HM_DACH: Firsthöhe je Hausbreite
@@ -781,7 +781,13 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     if (HEIM2) { // die kursive Zeile wartet von Anfang an auf das Licht (nicht erst ab dem ersten Bild – sonst blitzt sie kurz auf); kommt die Bühne nicht, erscheint sie nach 10 s trotzdem
       root.classList.add('kf-heim2', 'hm-vor'); HS.vor = true; setTimeout(() => { if (HS.t < 0) { HS.vor = false; root.classList.remove('hm-vor'); } }, 10000);
     }
-    else if (HEIM3) root.classList.add('kf-heim3');
+    else if (HEIM3) {
+      root.classList.add('kf-heim3');
+      if (HEIM4) { // Etappe 2: die kursive Zeile kommt mit dem Licht (wie Startbild 2); kommt die Bühne nicht, erscheint sie nach 10 s trotzdem
+        try { TS.kurz = sessionStorage.getItem('hop-behandlung') === '1'; } catch (e) { TS.kurz = false; }
+        if (!still() && !TS.kurz) { root.classList.add('kf-heim2', 'hm-vor'); TS.vor = true; TS.hell = false; setTimeout(() => { if (TS.t < 0) { TS.vor = false; root.classList.remove('hm-vor'); root.classList.add('hm-hell'); } }, 10000); }
+      }
+    }
     else {
     const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('class', 'kf-hm'); e.setAttribute('aria-hidden', 'true'); e.setAttribute('focusable', 'false');
     e.innerHTML = `<defs><radialGradient id="hmG1" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F6C46E" stop-opacity=".4"/><stop offset=".4" stop-color="#E9A84A" stop-opacity=".16"/><stop offset="1" stop-color="#E09A35" stop-opacity=".045"/></radialGradient><radialGradient id="hmG3"><stop offset="0" stop-color="#FBD68E" stop-opacity=".75"/><stop offset=".35" stop-color="#F0B660" stop-opacity=".22"/><stop offset="1" stop-color="#E09A35" stop-opacity="0"/></radialGradient><radialGradient id="hmG2" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F0B660" stop-opacity=".3"/><stop offset="1" stop-color="#E09A35" stop-opacity="0"/></radialGradient></defs>`
@@ -1008,7 +1014,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     }
     const nsK = HIRN && HB ? smooth(LEAVE[3] + 0.02, LEAVE[3] + 0.2, u) : 0; // Schlussbild „Nervensystem“
     // Gehirn-Blick (A–C): das Raumlicht tritt zurück, damit das Gehirn hell auf dunklem Grund steht; auf der Fahrt hinunter kommt es wieder
-    if (HSTIL || HEIM2) raum((HSTIL && HB && gl ? 1 - (1 - RAUM_H) * smooth(1.6, 3, v.s / V.ref) * (1 - fahrt) * (1 - hk) : 1) * (HEIM2 ? HS.raum : 1)); // Startbild 2: es ist Nacht – das Raumlicht der Seite tritt zurück, solange das Haus zu sehen ist
+    if (HSTIL || HEIM2 || HEIM4) raum((HSTIL && HB && gl ? 1 - (1 - RAUM_H) * smooth(1.6, 3, v.s / V.ref) * (1 - fahrt) * (1 - hk) : 1) * (HEIM2 ? HS.raum : HEIM4 ? TS.raum : 1)); // Startbild 2: es ist Nacht – das Raumlicht der Seite tritt zurück, solange das Haus zu sehen ist
     // Wiegen + Atem (wie Puls), gleiche Werte für Partikel und SVG
     const rock = sl ? 0 : Math.sin(S.time * 0.25) * (HIRN ? 0.07 + 0.11 * smooth(1.6, 3, v.s / V.ref) : 0.12) * (1 - FSG.hz); S.rock = rock; // Hülle: die Wirbelsäule von Kapitel 03 wiegt selbst, die Figur folgt ihr
     const sway = rock + (HIRN && HB ? (v.yaw || 0) : VAR.turn * (1 - smooth(0.02, 0.5, u))) + (HEIM2 ? HS.par : 0); S.sway = sway; // ?start=c|d: am Start leicht gedreht, dreht sich mit dem ersten Scrollen nach vorn
@@ -1076,13 +1082,28 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     let thNach = null, thPose = null;
     if (HEIM3 && TS.st) {
       const hf = 1 - smooth(0.03, 0.3, u);
-      if (TS.t < 0) TS.t = 0; else if (!paused && hf > 0.004 && !TS.fix) TS.t += dt;
+      if (TS.t < 0) TS.t = HEIM4 && TS.kurz ? 2.5 : 0; else if (!paused && hf > 0.004 && !TS.fix) TS.t += dt;
       const T = paused ? 99 : TS.t;
-      TS.bau = clamp((T - 0.7) / 2.1); TS.auf = easeIO(clamp((T - 0.9) / 1.8)) * hf;
-      TS.k = paused ? 0.62 : T > 3.4 ? 0.5 - 0.5 * Math.cos(((T - 3.4) * 2 * Math.PI) / 8) : 0;
-      TS.sitz = HEIM4 ? hf : 0; // Startbild 4: sie sitzt; mit der Fahrt steht sie auf (Rumpf und Kopf bleiben an ihrem Ort)
-      const Z = posen(TS.haut, { k: TS.k, auf: TS.auf, sitz: TS.sitz }); thPose = Z.fig;
-      if (hf > 0.004) { const fade = hf * hf; thNach = () => TS.st.draw({ W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, tilt: TILT, dpr, px: V.A.s, posen: Z, bau: TS.bau, fade, liege: HEIM4 ? 1 : 0, heim: HEIM4 ? 1 : 0, licht: 1 }); }
+      if (HEIM4) {
+        // Etappe 2 „Ankommen“: Nacht – Fenster und Liege zeichnen sich, die Lampe geht an, die Figur sammelt sich vor der Liege und setzt
+        // sich, der Therapeut tritt dazu und nimmt ihren Arm. Rund vier Sekunden; beim nächsten Aufruf in derselben Sitzung sitzt sie schon.
+        TS.heim = clamp(T / 0.5); TS.liege = clamp((T - 0.1) / 0.8);
+        const a = clamp((T - 0.55) / 0.9); TS.licht = a < 0.16 ? a * 4.2 : a < 0.26 ? 0.672 - (a - 0.16) * 2.2 : 0.452 + (a - 0.26) * 0.7405; // einmal kurz aufflackern, dann ruhig hell
+        TS.intro = 1 - Math.pow(1 - clamp((T - 0.45) / 1.5), 2.4);
+        const si = easeIO(clamp((T - 1.55) / 1.0)); TS.steh = 1 - si; TS.sitz = si * hf; // mit der Fahrt steht sie auf (Rumpf und Kopf bleiben an ihrem Ort)
+        TS.bau = clamp((T - 2.2) / 1.7); TS.auf = easeIO(clamp((T - 2.7) / 1.4)) * hf;
+        TS.k = paused ? 0.62 : T > 4.3 ? 0.5 - 0.5 * Math.cos(((T - 4.3) * 2 * Math.PI) / 8) : 0;
+        TS.raum = 1 - (1 - (0.5 + 0.5 * TS.licht)) * hf;
+        const vor = !paused && T < 0.6, hell = paused || TS.licht > 0.5;
+        if (vor !== TS.vor) { TS.vor = vor; root.classList.toggle('hm-vor', vor); }
+        if (hell !== TS.hell) { TS.hell = hell; root.classList.toggle('hm-hell', hell); }
+        if (!TS.kurz && T > 3 && !TS.fix) { TS.kurz = true; try { sessionStorage.setItem('hop-behandlung', '1'); } catch (e) { /* ohne Speicher läuft der Auftritt jedes Mal ganz */ } }
+      } else {
+        TS.bau = clamp((T - 0.7) / 2.1); TS.auf = easeIO(clamp((T - 0.9) / 1.8)) * hf;
+        TS.k = paused ? 0.62 : T > 3.4 ? 0.5 - 0.5 * Math.cos(((T - 3.4) * 2 * Math.PI) / 8) : 0;
+      }
+      const Z = posen(TS.haut, { k: TS.k, auf: TS.auf, sitz: TS.sitz, steh: HEIM4 ? TS.steh : 0 }); thPose = Z.fig;
+      if (hf > 0.004) { const fade = hf * hf; thNach = () => TS.st.draw({ W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, tilt: TILT, dpr, px: V.A.s, posen: Z, bau: TS.bau, fade, liege: HEIM4 ? TS.liege : 0, heim: HEIM4 ? TS.heim : 0, licht: TS.licht }); }
     }
     if (st && hk < 1 && (dirty || !paused || Math.abs(S.us - prevUs) > 1e-5 || mixWas !== mixK || kinoWas !== kinoK)) {
       if (relaxDirty) { st.upload(); if (stOld) stOld.upload(); }
@@ -1116,7 +1137,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
         MAL.lr = sl || paused ? 3 * R : Math.min(3 * R, MAL.lr + 0.7 * dt * R);
         mal = MAL.f; lauf = [MAL.von, MAL.nach, MAL.nach < 0 ? 0 : MAL.lr];
       }
-      if (mixK > 0) st.draw({ ...common, vor: hausVor, lampe, lampeS: LAMPE.s, mal, lauf, laufP: MAL.lp, welle: sl || paused ? 99 : S.time - welT0, intro: S.intro, spB: pts.spB || SP, kino: easeIO(kinoK), end: S.calm, stc: STC, quiet: VAR.quiet, light: VAR.light, ground: VAR.ground, scanIn: VAR.scanIn, half: VAR.half, lens: VAR.lens, dense: VAR.dense, glass: VAR.glass, shell: VAR.shell,
+      if (mixK > 0) st.draw({ ...common, vor: hausVor, lampe, lampeS: LAMPE.s, mal, lauf, laufP: MAL.lp, welle: sl || paused ? 99 : S.time - welT0, intro: HEIM4 && TS.st && !still() ? TS.intro : S.intro, spB: pts.spB || SP, kino: easeIO(kinoK), end: S.calm, stc: STC, quiet: VAR.quiet, light: VAR.light, ground: VAR.ground, scanIn: VAR.scanIn, half: VAR.half, lens: VAR.lens, dense: VAR.dense, glass: VAR.glass, shell: VAR.shell,
         inner: VAR.cycle ? (sl ? 0.6 : (() => { const ph = (S.time % 11) / 11; return smooth(0.18, 0.4, ph) - smooth(0.68, 0.9, ph); })()) : VAR.zoomIn ? smooth(1.12, 1.6, v.s / V.ref) * (1 - fahrt) : VAR.inner,
         ...(HIRN && HB && cur >= 0 ? { solid: 1, hstil: HSTIL, kern: KERN, ns: nsK, areaI: cur, lobe: HB.ar[cur].lobe, area: [...HB.ar[cur].p, HB.ar[cur].r * 0.62], areaK: S.act[cur] * smooth(1.6, 2.4, v.s / V.ref), hirn: smooth(1.6, 3, v.s / V.ref) * (1 - fahrt), txt: SATZ.n ? Math.min(1, S.txt / SATZ_FLUG) : 0 } : HIRN && HB ? { solid: 1, hstil: HSTIL, kern: KERN, ns: nsK, area: [0, 0, 0, 1], areaK: 0, hirn: smooth(1.6, 3, v.s / V.ref) * (1 - fahrt), txt: SATZ.n ? Math.min(1, S.txt / SATZ_FLUG) : 0 } : {}) });
       if (stOld && mixK < 1) stOld.draw({ ...common, intro: 1 });
@@ -1148,7 +1169,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     const full = S.tip >= SOLE - 0.3;
     tips.forEach((g, k) => {
       const p = tipPts[k];
-      if (!p || full || (HIRN && u > 0.25)) { g.setAttribute('visibility', 'hidden'); return; }
+      if (!p || full || (HIRN && u > 0.25) || (HEIM4 && TS.st && !paused && TS.t < 2.7)) { g.setAttribute('visibility', 'hidden'); return; } // Etappe 2: der Punkt am Scheitel wartet, bis sie sitzt
       const [x, y] = toS(p[0], p[1]);
       g.setAttribute('visibility', 'visible'); g.setAttribute('transform', `translate(${fmt(x)} ${fmt(y)})`);
     });

@@ -22,7 +22,7 @@ export const TH = { seite: -1, ab0: 34, ab1: 62, ell: 18, vor: 6, t: [-132, 0, -
 export const TH_MASS = { links: 214, rechts: 90, oben: 214, unten: 214 };
 // Startbild 4: Sitzen. Hüfte und Knie (Grad; die Seiten leicht verschieden – niemand sitzt spiegelgleich), Drehung der Figur im Startbild,
 // Liege: Maßstab (Liege-Einheit → Körper-Einheit), Oberkante, vordere Kante (z), Auszug der Säule
-export const SITZ = { hueft: [86, 84], knie: [88, 82], dreh: 0.52, S: 110, top: -15, kante: 58, hub: 1.45 };
+export const SITZ = { hueft: [86, 84], knie: [88, 82], dreh: 0.52, S: 110, top: -15, kante: 58, hub: 1.45, steh: 68 }; // steh: so weit vor der Liege steht sie, bevor sie sich setzt
 export const SITZ_MASS = { links: 316, rechts: 112, oben: 232, unten: 212 };
 // Ein Hauch Zuhause (Kai 17.12.2026: „vielleicht nur einen Hauch zuhause“): ein Fenster mit Nacht an der Rückwand und eine Hängelampe
 // mit warmem Licht – beide im freien Raum neben den Köpfen, nichts liegt über den Körpern. Orte im Raum der Figur.
@@ -39,11 +39,13 @@ function ruheArm(haut) {
   RUHE = armIK({ ziel: [ort[0], ort[1] + 2.2, ort[2]], nrm: [0, -1, 0], fin: [-0.22, -0.05, 1], pol: [0.75, -0.25, -0.6], auto: 0.35, beuge: 0.22 });
   return RUHE;
 }
-// Haltungen je Bild. k = Arm der Figur (0 unten … 1 oben), auf = wie weit der Arm schon gehoben ist, sitz = wie weit sie sitzt (0 … 1)
-export function posen(haut, { k = 0, auf = 1, sitz = 0 } = {}) {
+// Haltungen je Bild. k = Arm der Figur (0 unten … 1 oben), auf = wie weit der Arm schon gehoben ist, sitz = wie weit sie sitzt (0 … 1),
+// steh = wie weit sie noch vor der Liege steht (Ankommen: 1 → 0, während sie sich setzt)
+export function posen(haut, { k = 0, auf = 1, sitz = 0, steh = 0 } = {}) {
   const ab = (TH.ab0 + (TH.ab1 - TH.ab0) * k) * deg * auf, vor = TH.vor * deg * auf, ell = TH.ell * deg * auf;
   const fig = { arm: [sitz > 0 ? armTeil(ruheArm(haut), sitz) : null, armFrei({ ab, vor, ell })] };
   if (sitz > 0) fig.bein = [0, 1].map((s) => ({ vor: SITZ.hueft[s] * deg * sitz, knie: SITZ.knie[s] * deg * sitz }));
+  if (steh > 0) fig.versatz = [0, 0, SITZ.steh * steh];
   const pp = (p) => stellePunkt(p, fig);
   const psi = TH.psi * deg, t = TH.t, rumpf = TH.rumpf * deg;
   const Ry = M3.rot([0, 1, 0], psi), RyT = M3.tr(Ry), Rr = M3.rot([1, 0, 0], -rumpf);
@@ -159,7 +161,8 @@ void main(){
       if (kl < 6.5) { col = mix(vec3(.2, .42, .52), vec3(.62, .8, .86), key) * (.3 + .7 * key); a = .78; }
       else if (kl < 7.5) { col = vec3(.4, .5, .56) * (.22 + .6 * key); a = .62; gr = 1.3; }
       else { col = vec3(.93, .9, .82); a = .5; gr = 1.25; facing = 1.; }
-      a *= aInf.y * uLiege * fern * smoothstep(-.25, .0, facing);
+      // Auftritt: die Liege zeichnet sich vom Fußende nach hinten; ohne Lampe steht sie kühl und leiser da
+      a *= aInf.y * clamp(uLiege * 1.7 - (58. - aPos.z) / 380., 0., 1.) * fern * smoothstep(-.25, .0, facing) * (.55 + .45 * uLicht);
     }
     else if (kl < 9.5) { col = vec3(.93, .9, .82); a = .6 * aInf.y * uHeim; gr = 1.25; }
     else if (kl < 10.5) { col = aInf.y > 1.5 ? vec3(.9, .93, 1.) : vec3(.3, .46, .78); a = (aInf.y > 1.5 ? .8 : aInf.y) * uHeim; gr = aInf.y > 1.5 ? 1.7 : 1.3; }
