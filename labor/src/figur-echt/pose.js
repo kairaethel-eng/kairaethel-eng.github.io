@@ -160,7 +160,7 @@ export const armTeil = (a, k) => (a ? { Rs: teil(a.Rs, k), Re: teil(a.Re, k), Rw
 // r = Ort in der Ruhelage (für die Gewichte), p = Ort (nach kleinen Bewegungen wie dem Atmen), n = Normale; beide werden gestellt.
 const f3 = (v) => `vec3(${v.map((x) => x.toFixed(4)).join(', ')})`;
 export const POSE_GLSL = `
-uniform float uPO, uPL; uniform mat3 uPA[6]; uniform mat3 uPK; uniform vec4 uPR, uPB; uniform vec3 uPV; uniform mat3 uPGm; uniform vec3 uPGt; uniform float uPGk;
+uniform float uPO, uPL, uPS; uniform mat3 uPA[6]; uniform mat3 uPK; uniform vec4 uPR, uPB; uniform vec3 uPV; uniform mat3 uPGm; uniform vec3 uPGt; uniform float uPGk;
 float smP(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
 mat3 rotP(vec3 k, float w){ float c = cos(w), s = sin(w), t = 1. - c;
   return mat3(t*k.x*k.x + c, t*k.x*k.y + s*k.z, t*k.x*k.z - s*k.y,  t*k.x*k.y - s*k.z, t*k.y*k.y + c, t*k.y*k.z + s*k.x,  t*k.x*k.z + s*k.y, t*k.y*k.z - s*k.x, t*k.z*k.z + c); }
@@ -186,7 +186,10 @@ vec3 koerperPose(vec3 p, vec3 r, inout vec3 n){
       if (rho != 0.) { mat3 Rr = rotP(A2, rho * clamp(dot(q - E, A2) / ${L2.toFixed(3)}, 0., 1.)); m = mix(m, Rr * (m - E) + E, wf); nm = mix(nm, Rr * nm, wf); }
       m = mix(m, Re * (m - E) + E, wf); nm = mix(nm, Re * nm, wf);
     }
-    m = mix(m, Rs * (m - S) + S, wa); nm = mix(nm, Rs * nm, wa);
+    if (uPS > .5 && wa < 1.) { // glatte Flächen (Probe ?glatt=1): in der Naht dreht jede Ecke um ihren Anteil des Winkels – die Schulter beugt sich, statt einzufallen
+      float th = acos(clamp((Rs[0][0] + Rs[1][1] + Rs[2][2] - 1.) * .5, -1., 1.)); vec3 ax = vec3(Rs[1][2] - Rs[2][1], Rs[2][0] - Rs[0][2], Rs[0][1] - Rs[1][0]); float sl = length(ax);
+      if (sl > 1e-4) { mat3 Rp = rotP(ax / sl, th * wa); m = Rp * (m - S) + S; nm = Rp * nm; }
+    } else { m = mix(m, Rs * (m - S) + S, wa); nm = mix(nm, Rs * nm, wa); }
   }
   vec2 b = li ? uPB.zw : uPB.xy;
   if (b.x != 0. || b.y != 0.) {

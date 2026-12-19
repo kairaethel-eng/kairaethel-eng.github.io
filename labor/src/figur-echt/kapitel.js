@@ -559,7 +559,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   const rctx = relaxCv.getContext('2d', { willReadFrequently: true });
   rctx.fillStyle = '#000'; rctx.fillRect(0, 0, RW, RH);
   let relaxDirty = true, measureDirty = false;
-  let gl = HIRN ? glContextTiefe(canvas, FUS4) : glContext(canvas), st = null, pts = null;
+  let gl = HIRN ? glContextTiefe(canvas, FUS4, KGLATT) : glContext(canvas), st = null, pts = null;
   // Punktabstand: in der Übersicht liegen die Haut-Punkte rund 2,8 (Handy 2,5) Bildpunkte auseinander (wie heute)
   const big = innerWidth > 920, figH0 = SOLE - CROWN;
   const sA0 = big ? Math.min((innerHeight * 0.93 - 84) / figH0, innerWidth * 0.34 / BODY_W) : Math.min((innerHeight * 0.6 - 88) / figH0, innerWidth * 0.86 / BODY_W);

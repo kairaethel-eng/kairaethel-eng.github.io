@@ -706,11 +706,12 @@ export function createStage(gl, pts, relaxCanvas, deep = '#44788E') {
   };
 }
 
+// kanten (Probe ?glatt=1): Kantenglättung – Flächen brauchen sie, Punkte nicht
 // Zeichenfläche mit Tiefenpuffer (nur Fassung K – das Gehirn wird deckend gezeichnet); sonst wie ../feinschliff/gl.js glContext
-export function glContextTiefe(canvas, alpha = false) { // alpha (?seg=4): die Fläche kann ihren dunklen Grund durchsichtig schalten (draw: u.klar)
+export function glContextTiefe(canvas, alpha = false, kanten = false) { // alpha (?seg=4): die Fläche kann ihren dunklen Grund durchsichtig schalten (draw: u.klar)
   const glQ = new URLSearchParams(location.search).get('gl');
   let gl = null;
-  try { gl = canvas.getContext('webgl2', { alpha, antialias: false, depth: true, stencil: false, premultipliedAlpha: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !glQ }); } catch (e) { /* ohne WebGL 2 */ }
+  try { gl = canvas.getContext('webgl2', { alpha, antialias: kanten, depth: true, stencil: false, premultipliedAlpha: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !glQ }); } catch (e) { /* ohne WebGL 2 */ }
   if (gl && !glQ) try {
     const e = gl.getExtension('WEBGL_debug_renderer_info');
     if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER)))) { gl.getExtension('WEBGL_lose_context')?.loseContext(); gl = null; }
