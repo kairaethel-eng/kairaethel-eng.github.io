@@ -191,7 +191,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   // löst sich auf – seine Punkte schreiben das „nicht ich.“ des Leitsatzes, sie steht allein auf; s = Zeit im Bild) oder eine Station der Fahrt (st = Index in TP_ST). Zwischen zwei Bildern der Szene
   // löst sich alles in feinen Staub und sammelt sich neu (w: 0 … 1, Wechsel bei W_UM); zwischen Szene und Station blendet die Zeichenfläche (bl, op).
   // d = so lange steht ein Takt, bevor es von selbst weitergeht (Sekunden) · g = Hände unter dem Kopf (0 … 1) · hero = Starttext (1 … 0)
-  const SZ = { m: 0, zm: 0, w: 1, g: 0, bl: null, op: 1, zk: 0, hero: 1, i: 0, tt: 0, s: 0, rueck: false, opS: '', emO: '', endAn: false }, W_UM = 0.42, W_DAUER = 1.3;
+  const SZ = { m: 0, zm: 0, w: 1, g: 0, bl: null, op: 1, zk: 0, hero: 1, i: 0, tt: 0, s: 0, rueck: false, opS: '', emO: '', endAn: false, auto: true, halt: false, fS: '', tipp: false }, W_UM = 0.42, W_DAUER = 1.3;
   let BT = [];
   const HS = { st: null, t: -1, an: 0, ziel: 1, par: 0, lx: -1, ly: -1, knopf: null, vor: false, hell: null, raum: 1, fig: 1 };
   const TIPP = FUS4 && (Q.get('tipp') === '1' || HEIM);
@@ -202,7 +202,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   if (TIPP) { // Stationen: g = Gruppe in der Leiste, u = Ort auf der Strecke von Weg M
     TP_ST = [{ g: 0, u: 0 }, ...STATIONS.map((_, i) => ({ g: 1, k: i, u: (ARR[i] + LEAVE[i]) / 2 })), { g: 2, u: FUS_UA }, { g: 3, u: (KEYS[9][0] + KEYS[10][0]) / 2 + 0.05 }, { g: 4, u: U_END }]; // Nerven: zwischen den Blicken R1 und R2 – das Mark groß im Profil, die Bahnen wachsen heraus
     TP_SP = TP_ST.findIndex((z) => z.g === 2); root.classList.add('kf-tipp'); root.style.setProperty('--len', '1');
-    if (HEIM5) { BT = [{ m: 0 }, { m: 1, g: 1, d: 2.3 }, ...TP_ST.slice(1).map((z, i) => ({ st: i + 1 }))]; BT.splice(BT.findIndex((b) => b.st === TP_SP), 0, { m: 2, g: 2, d: 0.9 }); BT[BT.length - 1] = { m: 3, g: 4 }; }
+    if (HEIM5) { BT = [{ m: 0 }, { m: 1, g: 1, d: 2.3 }, ...TP_ST.slice(1).map((z, i) => ({ st: i + 1, d: z.g === 1 ? 7 : z.g === 3 ? 6 : 0 }))]; BT.splice(BT.findIndex((b) => b.st === TP_SP), 0, { m: 2, g: 2, d: 0.9 }); BT[BT.length - 1] = { m: 3, g: 4 }; }
   }
   const AREALE = [ // Name, Blickrichtung (Drehung um die Hochachse), Mitte im Gehirn (−1…1: rechts, oben, vorn), Radius (Anteil der Breite)
     ['Hören · Schläfenlappen', -1.15, [0.8, -0.32, 0.22], 0.34, 2, 1], ['Denken · Stirnlappen', -0.3, [0.3, 0.3, 0.8], 0.38, 0, 1], // dazu: Hirnlappen (Kennung in figur.js) und Seite
@@ -756,7 +756,14 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   function tpMark() {
     if (!tpJetzt) return; const Z = TP_ST[TP.st], letzt = TP.st === TP_ST.length - 1;
     if (HEIM) root.classList.toggle('kf-heim0', TP.st === 0 && (!HEIM5 || SZ.i === 0)); // Startbild: die Leiste erscheint erst mit der Fahrt
-    if (HEIM5 && BT[SZ.i].m) { const g = BT[SZ.i].g; tpJetzt.textContent = `${g + 1} / ${TP_NAMEN.length} · ${TP_NAMEN[g]}`; tpSeg.forEach((b, k) => { b.style.setProperty('--f', String(k < g ? 1 : 0)); b.classList.toggle('on', k === g); if (k === g) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); const letzt = SZ.i === BT.length - 1; tpZur.disabled = false; tpWei.classList.remove('is-start'); tpWei.classList.toggle('is-ende', letzt); tpWei.setAttribute('aria-label', letzt ? 'Weiter zum nächsten Kapitel' : 'Weiter'); return; }
+    if (HEIM5) { // Story: ein Strich je Takt (der laufende füllt sich über die Zeit, update), Name des Takts, Tippflächen
+      const b = BT[SZ.i], letzt = SZ.i === BT.length - 1, z = b.st !== undefined ? TP_ST[b.st] : null;
+      tpJetzt.textContent = SZ.i === 0 ? '' : b.m === 1 ? 'Rückenlage' : b.m === 2 ? 'Bauchlage' : b.m === 3 ? 'Leitsatz' : z.g === 1 ? `Gehirn · ${z.k + 1} von ${STATIONS.length}` : TP_NAMEN[z.g];
+      tpSeg.forEach((e, k) => { if (k !== SZ.i - 1) e.style.setProperty('--f', k < SZ.i - 1 ? '1' : '0'); e.classList.toggle('on', k === SZ.i - 1); }); SZ.fS = '';
+      tpZur.disabled = SZ.i === 0; tpWei.classList.remove('is-start'); tpWei.classList.toggle('is-ende', letzt); tpWei.classList.toggle('is-halt', !b.d && SZ.i > 0); tpWei.setAttribute('aria-label', letzt ? 'Weiter zum nächsten Kapitel' : 'Weiter');
+      root.classList.toggle('sy-frei', SZ.i > 0 && b.st !== TP_SP); root.classList.toggle('sy-hin-an', SZ.i === 1 && !SZ.tipp); // Tippflächen: nicht am Startbild (dort stehen Knöpfe) und nicht über der Wirbelsäule zum Antippen
+      return;
+    }
     tpJetzt.textContent = `${Z.g + 1} / ${TP_NAMEN.length} · ${TP_NAMEN[Z.g]}${Z.g === 1 ? ` · ${Z.k + 1} von ${STATIONS.length}` : ''}`;
     tpSeg.forEach((b, g) => { const f = g < Z.g ? 1 : g > Z.g ? 0 : g === 1 ? (Z.k + 1) / STATIONS.length : 1; b.style.setProperty('--f', String(f)); b.classList.toggle('on', g === Z.g); if (g === Z.g) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
     tpZur.disabled = TP.st === 0; tpWei.classList.toggle('is-ende', letzt); tpWei.classList.toggle('is-start', TP.st === 0);
@@ -783,14 +790,15 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     TP.st = i; TP.u0 = S.us; TP.u1 = Z.u; TP.ut = jetzt + uWart; TP.ud = ud; TP.a0 = TP.a; TP.a1 = a1; TP.at = jetzt + aWart; TP.ad = st ? 0 : 0.95; tpMark(); dirty = true;
   }
   // Runde 2: zum Takt i. Szene → Szene: Staub · Szene → Station: Blick fährt nah heran, Blende · Station → Szene: Blende · sonst die Fahrt wie bisher
+  const SY_LP = [];
   function szBlende(fn, st, zoom) { if (st) { fn(); SZ.op = 1; return; } SZ.bl = { t: 0, fn, zoom: !!zoom, um: false }; }
   function btGo(i, sofort = false) {
     i = clamp(i, 0, BT.length - 1); if (SZ.bl || (i === SZ.i && !sofort)) return;
     const a = BT[SZ.i], b = BT[i], st = sofort || still(), aSz = a.m !== undefined, bSz = b.m !== undefined;
-    SZ.rueck = i < SZ.i; SZ.i = i; SZ.tt = 0; dirty = true; // rückwärts erreicht bleibt ein Bild stehen, bis man weitertippt
+    const rueck0 = i < SZ.i; SZ.rueck = false; SZ.i = i; SZ.tt = 0; dirty = true; // Story: auch rückwärts erreicht läuft ein Takt wieder von selbst weiter (SZ.rueck hält nur für Prüfungen an)
     if (bSz && aSz) { SZ.zm = b.m; if (st) { SZ.m = b.m; SZ.w = 1; SZ.g = 1; } else if (SZ.w >= 1) SZ.w = 0; }
     else if (bSz && b.m === 0) { SZ.m = SZ.zm = 0; SZ.w = 1; tpGo(0, sofort); }
-    else if (bSz) { const rueck = SZ.rueck; szBlende(() => { tpGo(0, true); SZ.m = SZ.zm = b.m; SZ.w = 1; SZ.g = rueck || st ? 1 : 0; SZ.s = st ? 99 : 0; if (b.m === 3) emMessen(); }, st); }
+    else if (bSz) { const rueck = rueck0; szBlende(() => { tpGo(0, true); SZ.m = SZ.zm = b.m; SZ.w = 1; SZ.g = rueck || st ? 1 : 0; SZ.s = st ? 99 : 0; if (b.m === 3) emMessen(); }, st); }
     else if (aSz && SZ.m > 0) szBlende(() => tpGo(b.st, true), st, true);
     else tpGo(b.st, sofort);
     tpMark();
@@ -798,6 +806,43 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   if (TIPP) {
     const bar = document.createElement('nav'); bar.className = 'kf-tb'; bar.setAttribute('aria-label', 'Stationen der Figur');
     const pfeil = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+    if (HEIM5) { // Story (Kai 18.12.: „modernste Ideen, wie man sich besser durch die Animationen klicken kann“; Go 19.12.): läuft von selbst, rechts tippen = weiter,
+      // links = zurück, gedrückt halten = Pause; Striche füllen sich je Takt. Die Knöpfe der Leiste bleiben als sichtbarer, bedienbarer Weg (auch für Tastatur).
+      root.classList.add('kf-story'); bar.setAttribute('aria-label', 'Die Behandlung, Schritt für Schritt');
+      const ic = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+      bar.innerHTML = `<button type="button" class="tb-zur" aria-label="Zurück">${pfeil('M14.5 6l-6 6 6 6')}</button><div class="tb-mitte"><p class="tb-jetzt" aria-live="polite"></p><div class="tb-st" aria-hidden="true">${BT.slice(1).map(() => '<span><i></i></span>').join('')}</div></div><button type="button" class="tb-auto" aria-pressed="false" aria-label="Ablauf anhalten" title="Ablauf anhalten">${ic('M9 6v12M15 6v12')}${ic('M9 6l9 6-9 6z')}</button><button type="button" class="tb-wei"><span>Weiter</span>${pfeil('M9.5 6l6 6-6 6')}</button>`;
+      root.appendChild(bar);
+      tpJetzt = bar.querySelector('.tb-jetzt'); tpSeg = [...bar.querySelectorAll('.tb-st span')]; tpZur = bar.querySelector('.tb-zur'); tpWei = bar.querySelector('.tb-wei');
+      const weiter = () => (SZ.i === BT.length - 1 ? scrollTo(trackTop() + root.offsetHeight, !still()) : btGo(SZ.i + 1)), zurueck = () => btGo(SZ.i - 1);
+      tpZur.addEventListener('click', zurueck); tpWei.addEventListener('click', weiter);
+      const au = bar.querySelector('.tb-auto');
+      au.addEventListener('click', () => { SZ.auto = !SZ.auto; au.setAttribute('aria-pressed', String(!SZ.auto)); const l = SZ.auto ? 'Ablauf anhalten' : 'Ablauf fortsetzen'; au.setAttribute('aria-label', l); au.title = l; });
+      // Tippflächen über der Bühne (unter Texten und Knöpfen): links zurück, rechts weiter; gedrückt halten pausiert, Loslassen läuft weiter
+      let hT = 0, gehalten = false;
+      const los = () => { clearTimeout(hT); if (SZ.halt) { SZ.halt = false; root.classList.remove('sy-halt'); } };
+      [['sy-l', zurueck], ['sy-r', weiter]].forEach(([c, fn]) => {
+        const z = document.createElement('button'); z.type = 'button'; z.className = 'sy-zone ' + c; z.tabIndex = -1; z.setAttribute('aria-hidden', 'true');
+        z.addEventListener('pointerdown', () => { gehalten = false; clearTimeout(hT); hT = setTimeout(() => { gehalten = true; SZ.halt = true; root.classList.add('sy-halt'); }, 280); });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => z.addEventListener(t, los));
+        z.addEventListener('click', () => { PT.want = 0; if (gehalten) { gehalten = false; return; } if (!SZ.tipp) { SZ.tipp = true; root.classList.add('sy-kennt'); try { sessionStorage.setItem('hop-story', '1'); } catch (e) { /* ohne Speicher erscheint der Hinweis wieder */ } } fn(); });
+        z.addEventListener('contextmenu', (e) => e.preventDefault());
+        stage.appendChild(z);
+      });
+      try { if (sessionStorage.getItem('hop-story') === '1') { SZ.tipp = true; root.classList.add('sy-kennt'); } } catch (e) { /* ohne Speicher */ }
+      const hin = document.createElement('p'); hin.className = 'sy-hin'; hin.setAttribute('aria-hidden', 'true'); hin.textContent = finePointer ? 'Klicken Sie rechts für weiter, links für zurück. Gedrückt halten pausiert.' : 'Tippen Sie rechts für weiter, links für zurück. Halten pausiert.';
+      stage.appendChild(hin);
+      addEventListener('keydown', (e) => { // Pfeiltasten, solange die Bühne im Bild ist und nichts anderes die Tasten braucht
+        if ((e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || e.altKey || e.ctrlKey || e.metaKey || SZ.i === 0 || TP.out > 0.4) return;
+        const a = document.activeElement; if (a && a !== document.body && !bar.contains(a) && !a.classList.contains('sy-zone')) return;
+        e.preventDefault(); if (e.key === 'ArrowRight') weiter(); else zurueck();
+      });
+      // „Der Körper ist das Menü“ (zweite Idee, als Einstieg am PC): drei ruhige Leuchtpunkte an der sitzenden Figur führen direkt zu Gehirn, Wirbelsäule, Leitsatz
+      [['Gehirn', 1, [2, 187, 14]], ['Wirbelsäule', BT.findIndex((q) => q.m === 2), [0, 58, 27]], ['Leitsatz', BT.length - 1, [-11, 126, 24]]].forEach(([n, ziel, p]) => {
+        const k = document.createElement('button'); k.type = 'button'; k.className = 'sy-lp'; k.setAttribute('aria-label', `Direkt zu: ${n}`); k.innerHTML = `<i></i><span>${n}</span>`;
+        k.addEventListener('click', () => { PT.want = 0; btGo(ziel); }); stage.appendChild(k); SY_LP.push({ k, p, s: '' });
+      });
+      tpMark();
+    } else {
     bar.innerHTML = `<button type="button" class="tb-zur" aria-label="Zurück">${pfeil('M14.5 6l-6 6 6 6')}</button><div class="tb-mitte"><p class="tb-jetzt" aria-live="polite"></p><div class="tb-st" role="group" aria-label="Station wählen">${TP_NAMEN.map((n) => `<button type="button" aria-label="${n}" title="${n}"><i></i></button>`).join('')}</div></div><button type="button" class="tb-wei"><span>Weiter</span>${pfeil('M9.5 6l6 6-6 6')}</button>`;
     root.appendChild(bar);
     tpJetzt = bar.querySelector('.tb-jetzt'); tpSeg = [...bar.querySelectorAll('.tb-st button')]; tpZur = bar.querySelector('.tb-zur'); tpWei = bar.querySelector('.tb-wei');
@@ -806,6 +851,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     tpSeg.forEach((b, g) => b.addEventListener('click', () => { if (HEIM5) btGo(BT.findIndex((z) => (z.m !== undefined ? (z.g || 0) : TP_ST[z.st].g) === g)); else if (TP_ST[TP.st].g !== g) tpGo(TP_ST.findIndex((z) => z.g === g)); }));
     const sub = root.querySelector('.kf-sub'); if (sub && sub.firstChild && sub.firstChild.nodeType === 3) sub.firstChild.nodeValue = 'Mit „Weiter“ gehen Sie einmal an sich selbst entlang.';
     tpMark();
+    }
   }
   // ---------- Probe Startbild „Ein Zuhause für Ihren Körper“ (?heim=1) ----------
   // Das Haus ist eine eigene kleine SVG-Fläche in der Größe des Hauses (Linien wie in Kapitel 04: Dach in Bernstein, Wände als Haarlinien,
@@ -926,8 +972,11 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
       else if (SZ.m !== SZ.zm) { if (sl) SZ.m = SZ.zm; else SZ.w = 0; }
       if (SZ.m > 0) { const z = sl ? 1 : SZ.w > 0.8 && SZ.op > 0.6 ? 1 : 0; if (SZ.g !== z) { SZ.g = sl ? z : clamp(SZ.g + Math.sign(z - SZ.g) * dt / (SZ.m === 2 ? 2.6 : 1.0)); dirty = true; } }
       if (SZ.m === 3) { if (sl || SZ.s < 1.2) emMessen(); if (sl) SZ.s = 99; else if (!paused && SZ.w >= 1 && SZ.op > 0.6) SZ.s += dt; dirty = true; } // die Ziele der Schrift stehen, bevor der Flug beginnt
-      const b = BT[SZ.i];
-      if (b && b.d && !SZ.rueck && !sl && !paused && !SZ.bl && SZ.w >= 1 && SZ.m === b.m) { SZ.tt += dt; if (SZ.tt >= b.d && SZ.g >= 1) btGo(SZ.i + 1); }
+      const b = BT[SZ.i], szT = b.m !== undefined, bereit = szT ? !SZ.bl && SZ.w >= 1 && SZ.m === b.m && SZ.g >= 1 : !SZ.bl;
+      if (b.d && SZ.auto && !SZ.halt && !SZ.rueck && !sl && !paused && bereit) { SZ.tt += dt; if (SZ.tt >= b.d) btGo(SZ.i + 1); }
+      if (SZ.i > 0 && tpSeg.length) { // Strich des laufenden Takts: Szenen zählen Wechsel und Hände mit
+        const gd = b.m === 2 ? 2.6 : 1, f = !b.d ? 1 : szT ? clamp((SZ.w * W_DAUER + SZ.g * gd + SZ.tt) / (W_DAUER + gd + b.d)) : clamp(SZ.tt / b.d), fs = f.toFixed(3);
+        if (fs !== SZ.fS) { SZ.fS = fs; tpSeg[SZ.i - 1].style.setProperty('--f', fs); } }
       SZ.hero = sl ? (SZ.i === 0 ? 1 : 0) : clamp(SZ.hero + (SZ.i === 0 && SZ.m === 0 ? dt / 0.5 : -dt / 0.3));
       const o = SZ.op > 0.995 ? '' : fmt(SZ.op); if (o !== SZ.opS) { SZ.opS = o; canvas.style.opacity = o; }
     }
@@ -1351,6 +1400,11 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     // Start- und Schlusstext
     const heroA = (sl ? (u < 0.15 ? 1 : 0) : 1 - smooth(0.03, 0.22, u)) * (HEIM5 ? SZ.hero : 1); // fertig ausgeblendet, bevor der Text der ersten Station kommt (ab ARR − 0,3)
     heroEl.style.opacity = fmt(heroA); heroEl.style.visibility = heroA < 0.01 ? 'hidden' : '';
+    if (HEIM5 && SY_LP.length) { // Leuchtpunkte an der sitzenden Figur: nur am Startbild, sobald der Therapeut ihren Arm führt (am PC, CSS)
+      const zeig = SZ.i === 0 && SZ.m === 0 && SZ.w >= 1 && heroA > 0.98 && (paused || TS.t > 4.4), cw = Math.cos(sway), sw = Math.sin(sway);
+      SY_LP.forEach((L) => { const t = zeig ? `${(v.ax + (cw * L.p[0] + sw * L.p[2] - v.fx) * v.s).toFixed(1)}px ${(v.ay - (L.p[1] - L.p[2] * TILT - v.fy) * v.s).toFixed(1)}px` : '';
+        if (t !== L.s) { L.s = t; L.k.style.translate = t; L.k.classList.toggle('on', !!t); } });
+    }
     if (HEIM && HM.los && heroA !== HM.k) { HM.k = heroA; const v = heroA < 0.01 ? 'hidden' : ''; if (HM.svg) { HM.svg.style.opacity = fmt(heroA); HM.svg.style.visibility = v; } HM.los.style.opacity = fmt(heroA); HM.los.style.visibility = v; if (HS.knopf) HS.knopf.style.visibility = v; }
     if (HEIM5) { // Schlussbild: der Leitsatz steht im Platz des Starttexts; „nicht ich.“ kommt erst, wenn die Punkte des Therapeuten es geschrieben haben
       const an = szEnd && SZ.op > 0.5 && SZ.s > 0.15, o = an ? fmt(smooth(3.3, 4.1, SZ.s)) : '';
