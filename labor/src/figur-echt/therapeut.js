@@ -50,7 +50,8 @@ export const AMKOPF = {
 };
 const mixV = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const zielMix = (a, b, k) => { const h = Math.sin(Math.PI * k); return { ziel: mixV(a.ziel, b.ziel, k).map((v, i) => v + b.bogen[i] * h), nrm: mixV(a.nrm, b.nrm, k), fin: mixV(a.fin, b.fin, k), pol: mixV(a.pol, b.pol, k), auto: a.auto + (b.auto - a.auto) * k, beuge: a.beuge + (b.beuge - a.beuge) * k }; };
-export function posen(haut, { k = 0, auf = 1, sitz = 0, steh = 0, kopf = 0 } = {}) {
+// los (0 … 1, Runde 2, Schlussbild): er nimmt die Hände weg, richtet sich auf und tritt einen Schritt zurück
+export function posen(haut, { k = 0, auf = 1, sitz = 0, steh = 0, kopf = 0, los = 0 } = {}) {
   auf *= 1 - kopf;
   const ab = (TH.ab0 + (TH.ab1 - TH.ab0) * k) * deg * auf, vor = TH.vor * deg * auf, ell = TH.ell * deg * auf;
   const fig = { arm: [sitz > 0 ? armTeil(ruheArm(haut), sitz) : null, armFrei({ ab, vor, ell })] };
@@ -66,6 +67,7 @@ export function posen(haut, { k = 0, auf = 1, sitz = 0, steh = 0, kopf = 0 } = {
   const z2 = { ziel: [unter[0], unter[1] - 7, unter[2]], nrm: [0.25, 1, 0], fin: [0.6, 0, 0.5], pol: [-0.5, -1, 0.3], auto: 0.8, beuge: 0.4 };
   const loese = (z, s) => { const m = (v) => (s < 0 ? sp(v) : v); return armIK({ ziel: m(lokal(z.ziel)), nrm: m(lokR(z.nrm)), fin: m(lokR(z.fin)), pol: m(lokR(z.pol)), beuge: z.beuge, auto: z.auto }); };
   const th = { arm: [loese(kopf > 0 ? zielMix(z1, AMKOPF.h1, kopf) : z1, 1), loese(kopf > 0 ? zielMix(z2, AMKOPF.h2, kopf) : z2, -1)], rumpf, kopf: M3.mm(M3.rot([1, 0, 0], 14 * deg), M3.rot([0, 1, 0], -18 * deg)), bein: [{ vor: 10 * deg, knie: 8 * deg }, { vor: -9 * deg, knie: 4 * deg }] };
+  if (los > 0) { th.arm = th.arm.map((a) => armTeil(a, 1 - los)); th.rumpf = rumpf * (1 - 0.7 * los); return { fig, th, ort: [t[0] - 15 * los, t[1], t[2] - 20 * los, psi] }; }
   return { fig, th, ort: [t[0], t[1], t[2], psi] };
 }
 // Etappe 4 („Die Hand wandert die Wirbelsäule hinunter“): im Blick auf die Wirbelsäule ist vom Therapeuten nur die Hand mit dem Unterarm
@@ -222,7 +224,7 @@ export function baue(haut, spU, { sitz = false, lage = false } = {}) {
   for (let rr = 14; rr <= R; rr += 7) { const cnt = Math.round((2 * Math.PI * rr) / 5.2); for (let j = 0; j < cnt; j++) { const w = ((j + (Math.round(rr / 7) & 1 ? 0.5 : 0)) / cnt) * 2 * Math.PI; pos.push(bm[0] + Math.cos(w) * rr * 1.12, bm[1], bm[2] + Math.sin(w) * rr * 0.9); nrm.push(0, 1, 0); inf.push(5, rr / R, rnd(), rnd()); } }
   let kern = new Float32Array(0);
   if (sitz) { const L = liege(spU); kern = L.tris; L.pts.push(...zuhause(spU)); if (lage) L.pts.push(...hocker(spU)); for (let i = 0; i < L.pts.length; i += 8) { pos.push(L.pts[i], L.pts[i + 1], L.pts[i + 2]); nrm.push(L.pts[i + 3], L.pts[i + 4], L.pts[i + 5]); inf.push(L.pts[i + 6], L.pts[i + 7], rnd(), rnd()); } }
-  return { n: pos.length / 3, pos: new Float32Array(pos), nrm: new Float32Array(nrm), inf: new Float32Array(inf), kern, ruhe: haut.pos, idx: haut.idx };
+  return { nk: n, n: pos.length / 3, pos: new Float32Array(pos), nrm: new Float32Array(nrm), inf: new Float32Array(inf), kern, ruhe: haut.pos, idx: haut.idx };
 }
 
 const KOPF = `#version 300 es
@@ -232,7 +234,8 @@ vec2 bild(vec3 q){ vec2 s = uAnchor + vec2(q.x - uView.x, -(q.y - uView.y)) * uV
 vec3 dreh(vec3 p){ float c = cos(uOrt.w), s = sin(uOrt.w); return vec3(c*p.x + s*p.z, p.y, -s*p.x + c*p.z); } // Gestalt an ihren Ort: Drehung um die Hochachse
 ` + POSE_GLSL;
 const VERT = KOPF + `
-in vec3 aPos; in vec3 aNrm; in vec4 aInf;
+in vec3 aPos; in vec3 aNrm; in vec4 aInf; in vec3 aZiel; // aZiel (Runde 2, Schlussbild): Ort in der Schrift (Bildpunkte der Bühne), z = Reihenfolge 0 … 1; x < −9000: kein Ziel
+uniform vec3 uFlug; // x Flug (0 … 1) · y die gelandeten Punkte blenden aus · z Größe eines Schriftpunkts
 uniform float uDpr, uBau, uFade, uGr, uLiege, uHeim, uLicht, uMax, uGanz, uHock, uGrK; uniform vec3 uBod; uniform vec4 uHand; uniform float uArt, uOhne; // uArt 1: die Figur als kühle Gestalt (Schlussbild) · uOhne 1: ohne Boden, Liege, Zuhause // uHand (Etappe 4): x an · y Seite des Arms · z, w: der Unterarm blendet zwischen diesen Höhen der Ruhelage ein
 out vec3 vCol; out float vSize; out float vSoft;
 void main(){
@@ -282,10 +285,17 @@ void main(){
   vec3 col = base * (.15 + .4 * key) + mix(base, bern, .5) * rim * .95;
   if (uArt > .5) { vec3 kuehl = mix(vec3(.24, .56, .66), vec3(.93, .9, .84), key); col = kuehl * (.12 + .5 * key) + mix(kuehl, vec3(.7, .9, .95), .5) * rim * .9; staerke = .95; }
   float a = staerke * li * uFade * smoothstep(-.2, .05, facing);
+  vec2 sB = uAnchor + vec2(q.x - uView.x, -(q.y - uView.y)) * uView.z; float gr = uGr * uDpr, flug = 0.;
+  if (uFlug.x > 0.) { // der Therapeut löst sich auf: ein Teil seiner Punkte fliegt in Bögen in die Schrift „nicht ich.“, der Rest verweht als feiner Staub
+    if (aZiel.x > -9000.) { float e = clamp(uFlug.x * 1.6 - aZiel.z * .6, 0., 1.); e = e * e * (3. - 2. * e); float bg = sin(e * 3.14159);
+      sB = mix(sB, aZiel.xy, e) + vec2((aInf.z - .5) * 46., -(18. + aInf.w * 42.)) * bg;
+      col = mix(col, bern, e); a = mix(a, .92 * uFade, smoothstep(0., .25, e)) * (1. - uFlug.y); gr = mix(gr, uFlug.z * uDpr, e); flug = e; }
+    else { float e = clamp(uFlug.x * 2.4 - aInf.w * .9, 0., 1.); sB += (vec2(aInf.z, aInf.w) - .5) * e * 80. + vec2(0., -e * e * 34.); a *= (1. - e) * (1. - e); }
+  }
   { float xb = mix(46., 35., smoothstep(30., 55., aPos.y)); // Grenze zum Rumpf: neben der Hüfte liegt die Hand weiter außen als der Oberschenkel
     a *= mix(1., step(0., aPos.x * uHand.y) * smoothstep(xb - 2., xb + 2., abs(aPos.x)) * step(-48., aPos.y) * step(aPos.y, 80.) * (1. - smoothstep(uHand.z, uHand.w, aPos.y)), uHand.x); }
-  vCol = col * a; vSize = max(1.6, uGr * uDpr);
-  gl_Position = dot(vCol, vec3(1.)) < .004 ? vec4(2., 2., 2., 1.) : vec4(bild(q), clamp((-q.z - 2.8) / 400., -.99, .99), 1.);
+  vCol = col * a; vSize = max(1.6, gr);
+  gl_Position = dot(vCol, vec3(1.)) < .004 ? vec4(2., 2., 2., 1.) : vec4(sB.x / uRes.x * 2. - 1., 1. - sB.y / uRes.y * 2., flug > .02 ? -.98 : clamp((-q.z - 2.8) / 400., -.99, .99), 1.);
   gl_PointSize = vSize;
 }`;
 const FRAG = `#version 300 es
@@ -314,10 +324,10 @@ function programm(gl, vs, fs, attrs) {
 }
 // opt.sitz: Startbild 4 – mit Liege · opt.lage: Runde 2 – dazu der Hocker am Kopfende
 export function therapeutStage(gl, haut, opt = {}) {
-  const P = programm(gl, VERT, FRAG, ['aPos', 'aNrm', 'aInf']), T = programm(gl, TIEF, LEER, ['aPos']);
+  const P = programm(gl, VERT, FRAG, ['aPos', 'aNrm', 'aInf', 'aZiel']), T = programm(gl, TIEF, LEER, ['aPos']);
   const puffer = (data, ziel = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(ziel, b); gl.bufferData(ziel, data, gl.STATIC_DRAW); return b; };
   const lege = (i, b, n) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0); };
-  let vaoP = null, vaoN = null, vaoK = null, count = 0, nK = 0, px0 = 0, alt = [];
+  let vaoP = null, vaoN = null, vaoK = null, count = 0, nK = 0, px0 = 0, alt = [], nKoerper = 0, zielB = null, zielT = null, zielAlt = true;
   const nI = haut.idx.length, maxPt = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1] || 64;
   function neu(px) {
     alt.forEach((b) => gl.deleteBuffer(b)); alt = [];
@@ -327,6 +337,7 @@ export function therapeutStage(gl, haut, opt = {}) {
     const mk = (d, z) => { const b = puffer(d, z); alt.push(b); return b; };
     vaoP = gl.createVertexArray(); gl.bindVertexArray(vaoP);
     lege(0, mk(B.pos), 3); lege(1, mk(B.nrm), 3); lege(2, mk(B.inf), 4);
+    nKoerper = B.nk; zielB = mk(new Float32Array(count * 3).fill(-1e5)); lege(3, zielB, 3); zielAlt = true;
     vaoN = gl.createVertexArray(); gl.bindVertexArray(vaoN);
     lege(0, mk(B.ruhe), 3); mk(B.idx, gl.ELEMENT_ARRAY_BUFFER);
     nK = B.kern.length / 3; vaoK = null;
@@ -334,14 +345,23 @@ export function therapeutStage(gl, haut, opt = {}) {
     gl.bindVertexArray(null);
   }
   // Runde 2: lage (0/1) – Liege ganz, Boden unter der Liege, Hocker; grK: Punktgröße folgt dem Maßstab des Blicks
-  const szene = (lage, grK) => { gl.uniform1f(P.U.uGanz, lage ? 1 : 0); gl.uniform1f(P.U.uHock, lage === 1 ? 1 : 0); gl.uniform3f(P.U.uBod, lage ? 52 : 0, 0, lage ? -228 : 0); gl.uniform1f(P.U.uGrK, grK); };
+  const szene = (lage, grK, F) => { gl.uniform3f(P.U.uFlug, F ? F[0] : 0, F ? F[1] : 0, F ? F[2] : 2); gl.uniform1f(P.U.uGanz, lage ? 1 : 0); gl.uniform1f(P.U.uHock, lage === 1 ? 1 : 0); gl.uniform3f(P.U.uBod, lage ? 52 : 0, 0, lage ? -228 : 0); gl.uniform1f(P.U.uGrK, grK); };
   const blick = (Q, u) => { gl.uniform2f(Q.U.uRes, u.W, u.H); gl.uniform2f(Q.U.uAnchor, u.ax, u.ay); gl.uniform4f(Q.U.uView, u.fx, u.fy, u.s, u.sway); gl.uniform1f(Q.U.uTilt, u.tilt); gl.uniform1f(Q.U.uTiltD, u.tiltD || 0); };
+  // Ziele in der Schrift auf die Punkte des Körpers verteilen: gleichmäßig über die ganze Gestalt, Reihenfolge = Lage in der Zeile (links zuerst)
+  function zieleLegen() {
+    zielAlt = false; if (!zielB) return;
+    const A = new Float32Array(count * 3).fill(-1e5), T = zielT || [], Nt = Math.min(T.length, nKoerper >> 1), schritt = Nt ? Math.floor(nKoerper / Nt) : 1;
+    for (let j = 0; j < Nt; j++) { const i = j * schritt + ((j * 7919) % schritt); A[i * 3] = T[j][0]; A[i * 3 + 1] = T[j][1]; A[i * 3 + 2] = j / Nt; }
+    gl.bindBuffer(gl.ARRAY_BUFFER, zielB); gl.bufferData(gl.ARRAY_BUFFER, A, gl.DYNAMIC_DRAW);
+  }
   return {
     get count() { return count; },
+    ziele(T) { zielT = T; zielAlt = true; }, // T: [[x, y], …] in Bildpunkten der Bühne
     // u: W, H, ax, ay, fx, fy, s, sway, tilt, dpr · px (Maßstab des Startbilds) · posen (Ergebnis von posen()) · bau, fade · liege, heim, licht (0 … 1)
     draw(u) {
       if (!vaoP || Math.abs(u.px / px0 - 1) > 0.06) neu(u.px);
-      const Z = u.posen;
+      if (zielAlt) zieleLegen();
+      const Z = u.posen, F = u.flug || null;
       if (u.schluss) { // Etappe 5: beide Gestalten mit Tiefe, dazu nur der Boden
         gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
         gl.colorMask(false, false, false, false); gl.disable(gl.BLEND);
@@ -369,14 +389,14 @@ export function therapeutStage(gl, haut, opt = {}) {
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.colorMask(false, false, false, false); gl.disable(gl.BLEND);
       gl.useProgram(T.p); blick(T, u); gl.bindVertexArray(vaoN);
-      if (u.bau > 0.35) { poseSetzen(gl, T.U, Z.th); gl.uniform4fv(T.U.uOrt, Z.ort); gl.drawElements(gl.TRIANGLES, nI, gl.UNSIGNED_INT, 0); } // solange der Therapeut noch Staub ist, verdeckt er nichts
+      if (u.bau > 0.35 && !(F && F[0] > 0.02)) { poseSetzen(gl, T.U, Z.th); gl.uniform4fv(T.U.uOrt, Z.ort); gl.drawElements(gl.TRIANGLES, nI, gl.UNSIGNED_INT, 0); } // solange der Therapeut noch Staub ist, verdeckt er nichts
       poseSetzen(gl, T.U, Z.fig); gl.uniform4f(T.U.uOrt, 0, 0, 0, 0); gl.drawElements(gl.TRIANGLES, nI, gl.UNSIGNED_INT, 0);
       if (vaoK && (u.liege || 0) > 0.5) { poseSetzen(gl, T.U, null); gl.bindVertexArray(vaoK); gl.drawArrays(gl.TRIANGLES, 0, nK); }
       gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.depthMask(false);
       gl.useProgram(P.p); blick(P, u); poseSetzen(gl, P.U, Z.th); gl.uniform4fv(P.U.uOrt, Z.ort);
       gl.uniform1f(P.U.uDpr, u.dpr); gl.uniform1f(P.U.uBau, u.bau); gl.uniform1f(P.U.uFade, u.fade); gl.uniform1f(P.U.uLiege, u.liege || 0); gl.uniform1f(P.U.uHeim, u.heim || 0); gl.uniform1f(P.U.uLicht, u.licht === undefined ? 1 : u.licht); gl.uniform1f(P.U.uMax, maxPt);
       const grK = Z.lage ? Math.min(1.8, Math.max(0.85, u.s / u.px)) : 1;
-      gl.uniform1f(P.U.uGr, (u.px >= 1.25 ? 1.55 : 1.25) * grK); gl.uniform4f(P.U.uHand, 0, 1, 0, 1); szene(Z.lage || 0, grK);
+      gl.uniform1f(P.U.uGr, (u.px >= 1.25 ? 1.55 : 1.25) * grK); gl.uniform4f(P.U.uHand, 0, 1, 0, 1); szene(Z.lage || 0, grK, F);
       gl.bindVertexArray(vaoP); gl.drawArrays(gl.POINTS, 0, count);
       gl.bindVertexArray(null); gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
     },

@@ -187,10 +187,11 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   // Probe Startbild 3 „Die Behandlung“ (?heim=3): t = Zeit des Ablaufs, k = Arm (0 unten … 1 oben), auf = Arm gehoben, bau = Auftritt des Therapeuten
   const TS = { st: null, haut: null, t: -1, fix: false, k: 0, auf: 0, bau: 0, sitz: 0, steh: 0, intro: 1, heim: 1, liege: 1, licht: 1, raum: 1, vor: false, hell: true, kurz: false, kp: 0, kz: 0, kfix: -1, hy: null, hSeg: 2, sk: 0, st2: 0, vl: 0, vlT: 0, frei: false }; // kp/kz: Hände am Kopf (Etappe 3; Stand und Ziel) · vl: Vorlauf vor der Fahrt ins Gehirn (Station + 1), vlT: sein Ende
   // Runde 2 (?heim=5, Kai 18.12.2026, Go per Karte 19.12.: „Alles wie empfohlen“): die Behandlung läuft in Takten (BT). Ein Takt ist ein Bild der Szene
-  // (m: 0 Startbild im Sitzen · 1 Rückenlage, Griff am Hinterkopf · 2 Bauchlage, Hände auf der Wirbelsäule) oder eine Station der Fahrt (st = Index in TP_ST). Zwischen zwei Bildern der Szene
+  // (m: 0 Startbild im Sitzen · 1 Rückenlage, Griff am Hinterkopf · 2 Bauchlage, Hände auf der Wirbelsäule · 3 Schlussbild: er lässt los, tritt zurück und
+  // löst sich auf – seine Punkte schreiben das „nicht ich.“ des Leitsatzes, sie steht allein auf; s = Zeit im Bild) oder eine Station der Fahrt (st = Index in TP_ST). Zwischen zwei Bildern der Szene
   // löst sich alles in feinen Staub und sammelt sich neu (w: 0 … 1, Wechsel bei W_UM); zwischen Szene und Station blendet die Zeichenfläche (bl, op).
   // d = so lange steht ein Takt, bevor es von selbst weitergeht (Sekunden) · g = Hände unter dem Kopf (0 … 1) · hero = Starttext (1 … 0)
-  const SZ = { m: 0, zm: 0, w: 1, g: 0, bl: null, op: 1, zk: 0, hero: 1, i: 0, tt: 0, rueck: false, opS: '' }, W_UM = 0.42, W_DAUER = 1.3;
+  const SZ = { m: 0, zm: 0, w: 1, g: 0, bl: null, op: 1, zk: 0, hero: 1, i: 0, tt: 0, s: 0, rueck: false, opS: '', emO: '', endAn: false }, W_UM = 0.42, W_DAUER = 1.3;
   let BT = [];
   const HS = { st: null, t: -1, an: 0, ziel: 1, par: 0, lx: -1, ly: -1, knopf: null, vor: false, hell: null, raum: 1, fig: 1 };
   const TIPP = FUS4 && (Q.get('tipp') === '1' || HEIM);
@@ -201,7 +202,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   if (TIPP) { // Stationen: g = Gruppe in der Leiste, u = Ort auf der Strecke von Weg M
     TP_ST = [{ g: 0, u: 0 }, ...STATIONS.map((_, i) => ({ g: 1, k: i, u: (ARR[i] + LEAVE[i]) / 2 })), { g: 2, u: FUS_UA }, { g: 3, u: (KEYS[9][0] + KEYS[10][0]) / 2 + 0.05 }, { g: 4, u: U_END }]; // Nerven: zwischen den Blicken R1 und R2 – das Mark groß im Profil, die Bahnen wachsen heraus
     TP_SP = TP_ST.findIndex((z) => z.g === 2); root.classList.add('kf-tipp'); root.style.setProperty('--len', '1');
-    if (HEIM5) { BT = [{ m: 0 }, { m: 1, g: 1, d: 2.3 }, ...TP_ST.slice(1).map((z, i) => ({ st: i + 1 }))]; BT.splice(BT.findIndex((b) => b.st === TP_SP), 0, { m: 2, g: 2, d: 0.9 }); }
+    if (HEIM5) { BT = [{ m: 0 }, { m: 1, g: 1, d: 2.3 }, ...TP_ST.slice(1).map((z, i) => ({ st: i + 1 }))]; BT.splice(BT.findIndex((b) => b.st === TP_SP), 0, { m: 2, g: 2, d: 0.9 }); BT[BT.length - 1] = { m: 3, g: 4 }; }
   }
   const AREALE = [ // Name, Blickrichtung (Drehung um die Hochachse), Mitte im Gehirn (−1…1: rechts, oben, vorn), Radius (Anteil der Breite)
     ['Hören · Schläfenlappen', -1.15, [0.8, -0.32, 0.22], 0.34, 2, 1], ['Denken · Stirnlappen', -0.3, [0.3, 0.3, 0.8], 0.38, 0, 1], // dazu: Hirnlappen (Kennung in figur.js) und Seite
@@ -368,6 +369,10 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
         const blickL = (zm, ym, breit, hoch) => ({ fx: sw * zm, fy: ym - cw * zm * LAGE.td, s: Math.min(bw / breit, (unten - oben) / hoch), ax: W / 2, ay: (oben + unten) / 2, yaw: LAGE.dreh });
         V.LR = desk ? blickL(-268, -40, 690, 360) : blickL(-386, -40, 410, 360);
         V.LRn = blickL(-410, 4, 170, 150);
+        { // Schlussbild: dieselbe Szene wie am Start; am Handy steht sie zwischen Leitsatz und Unterzeile des Schlusstexts (der Block ist höher als der Starttext)
+          const tx = $('.kf-txt', endEl), eh = $('h2', endEl), hT2 = topMode && eh ? endEl.offsetTop + eh.offsetTop + eh.offsetHeight + 8 : hT, hB2 = topMode && tx ? endEl.offsetTop + tx.offsetTop - 12 : hB - knopf;
+          const frei2 = Math.max(150, hB2 - hT2), sE = Math.min(maxW / breit, frei2 / hoch), top2 = hT2 + (frei2 - hoch * sE) / 2;
+          V.AE = { fx: (MS.rechts - MS.links) / 2, fy: 0, s: sE, ax: cx, ay: top2 + MS.oben * sE, yaw: SITZ.dreh }; }
         V.LB = desk ? blickL(-232, -6, 700, 440) : blickL(-316, -6, 430, 440); V.LBn = blickL(-322, 44, 200, 180); // Bauchlage: er steht – das Bild ist höher
       }
     } else if (HEIM) { // Startbild: die Figur steht im Haus – Dach und Knopf brauchen Platz, das Haus legt sich um die Figur (nur der Blick A; Schlussbild und Fahrt bleiben)
@@ -433,7 +438,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     }
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     dirty = true; lastTipKey = ''; lastOn = '';
-    satzMessen();
+    satzMessen(); if (HEIM5 && SZ.m === 3) emMessen();
   }
   // ---------- Leitsatz aus Punkten (K, M – 25.11.2026 nachts, Kai: „dann mit einer tollen Animation den Leitspruch bildet“) ----------
   // Die Nerven-Perlen schreiben die Überschrift des Schlussbilds. Gemessen wird die echte Schrift: jedes Zeichen steht dort, wo der Browser
@@ -442,6 +447,27 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   // keine Punkte. Die Hauptbühne nimmt dieselben Punkte als Form 0 (satz()) und löst sie in die Linien von Kapitel 02.
   const SATZ = { n: 0, pts: null, dot: 2, E: null, key: '' }, satzFns = [], endH2 = $('h2', endEl);
   if (HIRN && endH2) { endH2.style.transition = 'none'; endH2.style.transform = 'none'; } // die Überschrift blendet hier über den Ablauf ein (update), ohne Versatz
+  // Runde 2, Schlussbild: Orte der Schrift „nicht ich.“ (Hervorhebung des Leitsatzes) als Raster von Zielen für die Punkte des Therapeuten
+  const endEm = endH2 ? endH2.querySelector('em') : null, EMZ = { key: '', gr: 2 };
+  function emMessen() {
+    if (!HEIM5 || !TS.st || !endEm) return;
+    const sr = stage.getBoundingClientRect(), hr = endEm.getBoundingClientRect(); if (!hr.width || !hr.height) return;
+    const key = [W, H, hr.left - sr.left, hr.top - sr.top, hr.width, hr.height, document.fonts ? document.fonts.status : ''].map((x) => (typeof x === 'number' ? x.toFixed(1) : x)).join('|');
+    if (key === EMZ.key) return; EMZ.key = key;
+    const K = 2, pad = 4, cv = document.createElement('canvas'); cv.width = Math.ceil((hr.width + pad * 2) * K); cv.height = Math.ceil((hr.height + pad * 2) * K);
+    const cx = cv.getContext('2d', { willReadFrequently: true }); if (!cx) return;
+    cx.scale(K, K); cx.textBaseline = 'alphabetic';
+    const cs = getComputedStyle(endEm), fs = parseFloat(cs.fontSize) || 32, tw = document.createTreeWalker(endEm, NodeFilter.SHOW_TEXT), rg = document.createRange();
+    cx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; cx.fillStyle = '#fff';
+    const m = cx.measureText('Hg'), asc = m.fontBoundingBoxAscent || m.actualBoundingBoxAscent;
+    for (let nd = tw.nextNode(); nd; nd = tw.nextNode()) for (let i = 0; i < nd.data.length; i++) { if (/\s/.test(nd.data[i])) continue; rg.setStart(nd, i); rg.setEnd(nd, i + 1); const q = rg.getClientRects()[0]; if (!q || !q.width) continue; cx.fillText(nd.data[i], q.left - hr.left + pad, q.top - hr.top + pad + asc); }
+    const img = cx.getImageData(0, 0, cv.width, cv.height).data, g = clamp(fs / 22, 1.7, 2.5), T = [];
+    for (let j = 0, y = pad + g / 2; y < hr.height + pad; j++, y += g * 0.866) for (let x = pad + (j & 1 ? g / 2 : 0); x < hr.width + pad; x += g) {
+      const o = (Math.round(y * K) * cv.width + Math.round(x * K)) * 4; if (img[o + 3] < 128) continue;
+      T.push([hr.left - sr.left + x - pad, hr.top - sr.top + y - pad]);
+    }
+    T.sort((a, b) => a[0] - b[0] || a[1] - b[1]); EMZ.gr = g; TS.st.ziele(T);
+  }
   function satzMessen() {
     if (!HIRN || !HB || !st || !st.nerven || !endH2 || !pts.nerv || !V.E) return;
     const sr = stage.getBoundingClientRect(), hr = endH2.getBoundingClientRect();
@@ -730,7 +756,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   function tpMark() {
     if (!tpJetzt) return; const Z = TP_ST[TP.st], letzt = TP.st === TP_ST.length - 1;
     if (HEIM) root.classList.toggle('kf-heim0', TP.st === 0 && (!HEIM5 || SZ.i === 0)); // Startbild: die Leiste erscheint erst mit der Fahrt
-    if (HEIM5 && BT[SZ.i].m) { const g = BT[SZ.i].g; tpJetzt.textContent = `${g + 1} / ${TP_NAMEN.length} · ${TP_NAMEN[g]}`; tpSeg.forEach((b, k) => { b.style.setProperty('--f', String(k < g ? 1 : 0)); b.classList.toggle('on', k === g); if (k === g) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); tpZur.disabled = false; tpWei.classList.remove('is-ende', 'is-start'); tpWei.setAttribute('aria-label', 'Weiter'); return; }
+    if (HEIM5 && BT[SZ.i].m) { const g = BT[SZ.i].g; tpJetzt.textContent = `${g + 1} / ${TP_NAMEN.length} · ${TP_NAMEN[g]}`; tpSeg.forEach((b, k) => { b.style.setProperty('--f', String(k < g ? 1 : 0)); b.classList.toggle('on', k === g); if (k === g) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); const letzt = SZ.i === BT.length - 1; tpZur.disabled = false; tpWei.classList.remove('is-start'); tpWei.classList.toggle('is-ende', letzt); tpWei.setAttribute('aria-label', letzt ? 'Weiter zum nächsten Kapitel' : 'Weiter'); return; }
     tpJetzt.textContent = `${Z.g + 1} / ${TP_NAMEN.length} · ${TP_NAMEN[Z.g]}${Z.g === 1 ? ` · ${Z.k + 1} von ${STATIONS.length}` : ''}`;
     tpSeg.forEach((b, g) => { const f = g < Z.g ? 1 : g > Z.g ? 0 : g === 1 ? (Z.k + 1) / STATIONS.length : 1; b.style.setProperty('--f', String(f)); b.classList.toggle('on', g === Z.g); if (g === Z.g) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
     tpZur.disabled = TP.st === 0; tpWei.classList.toggle('is-ende', letzt); tpWei.classList.toggle('is-start', TP.st === 0);
@@ -764,7 +790,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     SZ.rueck = i < SZ.i; SZ.i = i; SZ.tt = 0; dirty = true; // rückwärts erreicht bleibt ein Bild stehen, bis man weitertippt
     if (bSz && aSz) { SZ.zm = b.m; if (st) { SZ.m = b.m; SZ.w = 1; SZ.g = 1; } else if (SZ.w >= 1) SZ.w = 0; }
     else if (bSz && b.m === 0) { SZ.m = SZ.zm = 0; SZ.w = 1; tpGo(0, sofort); }
-    else if (bSz) { const rueck = SZ.rueck; szBlende(() => { tpGo(0, true); SZ.m = SZ.zm = b.m; SZ.w = 1; SZ.g = rueck || st ? 1 : 0; }, st); }
+    else if (bSz) { const rueck = SZ.rueck; szBlende(() => { tpGo(0, true); SZ.m = SZ.zm = b.m; SZ.w = 1; SZ.g = rueck || st ? 1 : 0; SZ.s = st ? 99 : 0; if (b.m === 3) emMessen(); }, st); }
     else if (aSz && SZ.m > 0) szBlende(() => tpGo(b.st, true), st, true);
     else tpGo(b.st, sofort);
     tpMark();
@@ -776,7 +802,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     root.appendChild(bar);
     tpJetzt = bar.querySelector('.tb-jetzt'); tpSeg = [...bar.querySelectorAll('.tb-st button')]; tpZur = bar.querySelector('.tb-zur'); tpWei = bar.querySelector('.tb-wei');
     tpZur.addEventListener('click', () => (HEIM5 ? btGo(SZ.i - 1) : tpGo(TP.st - 1)));
-    tpWei.addEventListener('click', () => (TP.st === TP_ST.length - 1 ? scrollTo(trackTop() + root.offsetHeight, !still()) : HEIM5 ? btGo(SZ.i + 1) : tpGo(TP.st + 1)));
+    tpWei.addEventListener('click', () => ((HEIM5 ? SZ.i === BT.length - 1 : TP.st === TP_ST.length - 1) ? scrollTo(trackTop() + root.offsetHeight, !still()) : HEIM5 ? btGo(SZ.i + 1) : tpGo(TP.st + 1)));
     tpSeg.forEach((b, g) => b.addEventListener('click', () => { if (HEIM5) btGo(BT.findIndex((z) => (z.m !== undefined ? (z.g || 0) : TP_ST[z.st].g) === g)); else if (TP_ST[TP.st].g !== g) tpGo(TP_ST.findIndex((z) => z.g === g)); }));
     const sub = root.querySelector('.kf-sub'); if (sub && sub.firstChild && sub.firstChild.nodeType === 3) sub.firstChild.nodeValue = 'Mit „Weiter“ gehen Sie einmal an sich selbst entlang.';
     tpMark();
@@ -896,9 +922,10 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     if (HEIM5) { // Runde 2: Uhr der Szenen – Blende, Staub-Wechsel, Hände, von selbst weiter
       if (SZ.bl) { const B = SZ.bl; B.t += dt; if (!B.um && B.t >= 0.44) { B.um = true; B.fn(); }
         SZ.op = B.um ? smooth(0.44, 1, B.t) : 1 - smooth(0, 0.42, B.t); SZ.zk = B.zoom && !B.um ? clamp(B.t / 0.44) : 0; if (B.t >= 1) { SZ.bl = null; SZ.op = 1; SZ.zk = 0; } dirty = true; }
-      if (SZ.w < 1) { const w0 = SZ.w; SZ.w = sl ? 1 : Math.min(1, SZ.w + dt / W_DAUER); if (w0 < W_UM && SZ.w >= W_UM) { SZ.m = SZ.zm; SZ.g = 0; } if (SZ.w >= 1) SZ.m = SZ.zm; dirty = true; }
+      if (SZ.w < 1) { const w0 = SZ.w; SZ.w = sl ? 1 : Math.min(1, SZ.w + dt / W_DAUER); if (w0 < W_UM && SZ.w >= W_UM) { SZ.m = SZ.zm; SZ.g = 0; SZ.s = 0; } if (SZ.w >= 1) SZ.m = SZ.zm; dirty = true; }
       else if (SZ.m !== SZ.zm) { if (sl) SZ.m = SZ.zm; else SZ.w = 0; }
       if (SZ.m > 0) { const z = sl ? 1 : SZ.w > 0.8 && SZ.op > 0.6 ? 1 : 0; if (SZ.g !== z) { SZ.g = sl ? z : clamp(SZ.g + Math.sign(z - SZ.g) * dt / (SZ.m === 2 ? 2.6 : 1.0)); dirty = true; } }
+      if (SZ.m === 3) { if (sl || SZ.s < 1.2) emMessen(); if (sl) SZ.s = 99; else if (!paused && SZ.w >= 1 && SZ.op > 0.6) SZ.s += dt; dirty = true; } // die Ziele der Schrift stehen, bevor der Flug beginnt
       const b = BT[SZ.i];
       if (b && b.d && !SZ.rueck && !sl && !paused && !SZ.bl && SZ.w >= 1 && SZ.m === b.m) { SZ.tt += dt; if (SZ.tt >= b.d && SZ.g >= 1) btGo(SZ.i + 1); }
       SZ.hero = sl ? (SZ.i === 0 ? 1 : 0) : clamp(SZ.hero + (SZ.i === 0 && SZ.m === 0 ? dt / 0.5 : -dt / 0.3));
@@ -940,8 +967,9 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     const P = plan(u); S.tip = P.tip; S.view = P.view;
     let v = P.view;
     // Runde 2: im Liegen schaut der Blick von der Seite und leicht von oben (tiltD entlang der Tiefe des gedrehten Blicks, statt TILT)
-    const lgM = HEIM5 && TS.st && V.LR && u < 0.3 ? (SZ.w < W_UM ? SZ.m : SZ.zm) : 0, liegt = lgM > 0;
+    const lgM = HEIM5 && TS.st && V.LR && u < 0.3 ? (SZ.w < W_UM ? SZ.m : SZ.zm) : 0, liegt = lgM === 1 || lgM === 2, szEnd = lgM === 3;
     if (liegt) { const VL = lgM === 2 ? V.LB : V.LR; v = SZ.zk > 0 ? mixView(VL, lgM === 2 ? V.LBn : V.LRn, 0.6 * SZ.zk * SZ.zk) : VL; S.view = v; }
+    if (szEnd && V.AE) { v = V.AE; S.view = v; }
     const tiltJ = liegt ? 0 : TILT, tiltD = liegt ? LAGE.td : 0;
     let tfDrin = false, tfLauf = false;
     if (TAFEL) {
@@ -1165,8 +1193,14 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
       const kopf = HEIM4 && !HEIM5 ? (TS.kfix >= 0 ? TS.kfix : easeIO(clamp(TS.kp))) : 0;
       // Runde 2: Wechsel zwischen zwei Bildern der Szene – beide Gestalten lösen sich in Staub, die Szene blendet kurz ab, dann sammelt sich das neue Bild
       const staub = HEIM5 && SZ.w < 1 ? (SZ.w < W_UM ? smooth(0, W_UM, SZ.w) : 1 - smooth(W_UM, 1, SZ.w)) : 0; szStaub = staub;
-      const Z = liegt ? lagePosen(TS.haut, lgM, { g: easeIO(SZ.g) }) : posen(TS.haut, { k: TS.k, auf: TS.auf, sitz: TS.sitz, steh: HEIM4 ? TS.steh : 0, kopf }); thPose = Z.fig;
-      if (hf > 0.004) { const fade = hf * hf * (1 - smooth(0.5, 1, staub)); thNach = () => TS.st.draw({ W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, tilt: tiltJ, tiltD, dpr, px: V.A.s, posen: Z, bau: TS.bau * (1 - staub), fade, liege: HEIM4 ? TS.liege : 0, heim: HEIM4 && !liegt ? TS.heim : 0, licht: liegt ? 1 : TS.licht }); }
+      // Schlussbild: Ablauf über die Zeit SZ.s – loslassen und zurücktreten, auflösen und in die Schrift fliegen, aufstehen
+      let flug = null, Z;
+      if (szEnd) { const e = SZ.s, auf2 = easeIO(clamp((e - 1.7) / 1.3));
+        Z = posen(TS.haut, { k: 0, auf: 0, sitz: (1 - auf2) * hf, steh: auf2, los: easeIO(clamp((e - 0.4) / 1.0)) });
+        flug = [clamp((e - 1.2) / 2.3), smooth(3.4, 4.2, e), clamp((EMZ.gr || 2) * 0.86, 1.5, 2.6)]; }
+      else Z = liegt ? lagePosen(TS.haut, lgM, { g: easeIO(SZ.g) }) : posen(TS.haut, { k: TS.k, auf: TS.auf, sitz: TS.sitz, steh: HEIM4 ? TS.steh : 0, kopf });
+      thPose = Z.fig;
+      if (hf > 0.004) { const fade = hf * hf * (1 - smooth(0.5, 1, staub)); thNach = () => TS.st.draw({ W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, tilt: tiltJ, tiltD, dpr, px: V.A.s, posen: Z, flug, bau: TS.bau * (1 - staub), fade, liege: HEIM4 ? TS.liege : 0, heim: HEIM4 && !liegt ? TS.heim : 0, licht: liegt ? 1 : TS.licht }); }
     }
     // Etappe 4 („Die Behandlung“): über der Wirbelsäule von Kapitel 03 liegt die Hand des Therapeuten am Rücken der Hülle – ohne Wahl ruhig
     // zwischen den Schulterblättern, mit jedem gewählten Abschnitt gleitet sie auf dessen Höhe. In der Nahansicht tritt sie zurück
@@ -1256,7 +1290,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     const full = S.tip >= SOLE - 0.3;
     tips.forEach((g, k) => {
       const p = tipPts[k];
-      if (!p || full || (HIRN && u > 0.25) || (HEIM4 && TS.st && !paused && TS.t < 2.7) || liegt || (HEIM5 && SZ.w < 1)) { g.setAttribute('visibility', 'hidden'); return; } // Etappe 2: der Punkt am Scheitel wartet, bis sie sitzt
+      if (!p || full || (HIRN && u > 0.25) || (HEIM4 && TS.st && !paused && TS.t < 2.7) || liegt || szEnd || (HEIM5 && SZ.w < 1)) { g.setAttribute('visibility', 'hidden'); return; } // Etappe 2: der Punkt am Scheitel wartet, bis sie sitzt
       const [x, y] = toS(p[0], p[1]);
       g.setAttribute('visibility', 'visible'); g.setAttribute('transform', `translate(${fmt(x)} ${fmt(y)})`);
     });
@@ -1318,7 +1352,14 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     const heroA = (sl ? (u < 0.15 ? 1 : 0) : 1 - smooth(0.03, 0.22, u)) * (HEIM5 ? SZ.hero : 1); // fertig ausgeblendet, bevor der Text der ersten Station kommt (ab ARR − 0,3)
     heroEl.style.opacity = fmt(heroA); heroEl.style.visibility = heroA < 0.01 ? 'hidden' : '';
     if (HEIM && HM.los && heroA !== HM.k) { HM.k = heroA; const v = heroA < 0.01 ? 'hidden' : ''; if (HM.svg) { HM.svg.style.opacity = fmt(heroA); HM.svg.style.visibility = v; } HM.los.style.opacity = fmt(heroA); HM.los.style.visibility = v; if (HS.knopf) HS.knopf.style.visibility = v; }
-    if (HIRN && HB && SATZ.n) { // erst schreiben die Punkte den Satz, dann legt sich die echte Schrift darüber; Unterzeile und Knöpfe folgen
+    if (HEIM5) { // Schlussbild: der Leitsatz steht im Platz des Starttexts; „nicht ich.“ kommt erst, wenn die Punkte des Therapeuten es geschrieben haben
+      const an = szEnd && SZ.op > 0.5 && SZ.s > 0.15, o = an ? fmt(smooth(3.3, 4.1, SZ.s)) : '';
+      if (an !== SZ.endAn) { SZ.endAn = an; endEl.classList.toggle('on', an); if (!an && endH2) endH2.style.opacity = ''; }
+      if (an && endH2) endH2.style.opacity = fmt(smooth(0.15, 1.1, SZ.s));
+      if (endEm && o !== SZ.emO) { SZ.emO = o; endEm.style.opacity = o; }
+    }
+    if (HEIM5 && szEnd) { /* oben gesetzt */ }
+    else if (HIRN && HB && SATZ.n) { // erst schreiben die Punkte den Satz, dann legt sich die echte Schrift darüber; Unterzeile und Knöpfe folgen
       endH2.style.opacity = fmt(smooth(SATZ_FLUG + 0.02, 1, S.txt));
       endEl.classList.toggle('on', S.txt > SATZ_FLUG + 0.02 && !S.weg);
     } else { if (HIRN && endH2 && endH2.style.opacity) endH2.style.opacity = ''; endEl.classList.toggle('on', u > (HIRN ? KEYS[KEYS.length - 2][0] - 0.14 : U_END - 0.3)); }
