@@ -144,8 +144,10 @@ let renderer = null;
 // statt weniger Bilder pro Sekunde. ?gl=1 = Prüfmodus der Werkzeuge im Container (dort gibt es nur Software-Grafik);
 // ?gl=2 = Software-Grafik zulassen, Qualitätsstufen bleiben an (zum Testen der Stufen).
 const glQ = new URLSearchParams(location.search).get('gl');
+// Probe ?glatt=1: die Wirbelsäule steht als Fläche – ihre Ränder brauchen Kantenglättung (bei Punkten nicht nötig, darum sonst aus)
+const SGLATT = new URLSearchParams(location.search).get('glatt') === '1';
 let glCtx = null;
-try { glCtx = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !glQ }); } catch (e) { /* ohne WebGL 2 */ }
+try { glCtx = canvas.getContext('webgl2', { alpha: false, antialias: SGLATT, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !glQ }); } catch (e) { /* ohne WebGL 2 */ }
 // Chrome meldet Software-Grafik nicht in jedem Fall über die Abfrage oben → zusätzlich am Namen des Grafiktreibers erkennen
 if (glCtx && !glQ) try {
   const e = glCtx.getExtension('WEBGL_debug_renderer_info');
@@ -514,7 +516,10 @@ let det = null, SC = 1, CY = 0, spineK = 0;
 // Bandscheiben-Farbe (Kai 7.11. spät): Standard = blau, im aktiven Abschnitt rot-orange; Vergleich ?disc=alle (alle rot-orange), ?disc=blau (bisher)
 const discQ = new URLSearchParams(location.search).get('disc'), DISC_MODE = discQ === 'alle' ? 1 : discQ === 'blau' ? 2 : 0;
 const N_GRAIN = isDesktop() ? 165000 : 46000, N_SLICE = isDesktop() ? 330000 : 85000;
+// Probe ?glatt=1 (Kai 19.12.2026: „zu viele Partikel … Wirbelsäule im Stil wie das Gehirn“): die echte Wirbelsäule steht als glatte, glänzende
+// Fläche da (ihr Kern-Netz bekommt Licht und Farbe); Punkte bleiben für alles, was sich wandelt (Nerven, Auflösen im Film „Bandscheibenvorfall“)
 const sU = {
+  uGlatt: { value: 0 },
   uBunt: uniforms.uBunt,
   uTime: uniforms.uTime, uRot: uniforms.uSpineRot, uCut: uniforms.uCut, uXf: { value: uniforms.uXf.value[2] },
   uZone: { value: -10 }, uZoneAmt: { value: 0 }, uOn: { value: 0 }, uStip: { value: 1 }, uPix: uniforms.uPix,
@@ -529,7 +534,7 @@ const sU = {
   cSignal: { value: C('#DDF1FF') }, cCore: { value: C('#0E1C22') },
 };
 const GLSL_COMMON = /* glsl */`
-  uniform float uTime, uRot, uCut, uZone, uZoneAmt, uOn, uStip, uPix, uPeri, uPeriStart, uScan, uScanAmt, uDiff, uFine, uDiscMode, uSharp, uEcht, uFade, uClip; uniform vec4 uXf;
+  uniform float uTime, uRot, uCut, uZone, uZoneAmt, uOn, uStip, uPix, uPeri, uPeriStart, uScan, uScanAmt, uDiff, uFine, uDiscMode, uSharp, uEcht, uFade, uClip, uGlatt; uniform vec4 uXf;
   uniform vec3 cBone, cDisc, cDiscD, cDiscA, cAmber, cBlue, cSignal, cCore;
   vec3 rotY(vec3 p, float a){ float c=cos(a), s=sin(a); return vec3(c*p.x+s*p.z, p.y, -s*p.x+c*p.z); }
   uniform float uBunt;` + AQ_GLSL + /* glsl */`
@@ -553,22 +558,48 @@ const GLSL_COMMON = /* glsl */`
   float focK(float y, float h){ return smoothstep(0., 1., uFoc * 1.75 - (1. - focFar(y)) * .35 - h * .4); }`;
 
 // 1) Kern: dunkle Füllung, verdeckt die Rückseite der Punkte
+// Probe „glatt“ (uGlatt 1): derselbe Kern trägt Licht und Farbe – Knochen in Elfenbein mit Glanz, Bandscheiben blau (im gewählten Abschnitt
+// rot-orange), der gewählte Abschnitt in Bernstein; Abtastlinie, Scanner und das Auflösen im Film wirken wie bei den Punkten. Der Umriss
+// läuft in den dunklen Kern (ruhige Kontur statt Treppen).
 const coreMat = new THREE.ShaderMaterial({
   uniforms: sU,
   vertexShader: GLSL_COMMON + /* glsl */`
-    varying float vY; varying float vL; varying float vLY; varying float vK;
+    attribute vec3 aInfo; attribute float aAo;
+    varying float vY; varying float vL; varying float vLY; varying float vK; varying vec3 vNw; varying vec3 vVw; varying vec3 vInfo; varying float vAo;
     void main(){
+      vAo = aAo;
       vec3 p = rotY(focFit(position) - normal * .012, uRot) * uXf.w + uXf.xyz;
-      vY = p.y; vLY = position.y; vL = max(dot(normalize(rotY(normal, uRot)), normalize(LDIR)), 0.);
+      vNw = normalize(rotY(normal, uRot)); vVw = cameraPosition - p; vInfo = aInfo;
+      vY = p.y; vLY = position.y; vL = max(dot(vNw, normalize(LDIR)), 0.);
       gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
       vK = smoothstep(uClip, uClip + .16, gl_Position.y / gl_Position.w) * uFade; // Handy: Kern blendet mit der Wirbelsäule aus („1a“)
     }`,
   fragmentShader: GLSL_COMMON + /* glsl */`
-    varying float vY; varying float vL; varying float vLY; varying float vK;
+    varying float vY; varying float vL; varying float vLY; varying float vK; varying vec3 vNw; varying vec3 vVw; varying vec3 vInfo; varying float vAo;
     void main(){
       if (vY < uCut || vK < .03) discard;
       if (uFoc > 0. && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) < focOut(vLY) * focK(vLY, .5) * 1.02) discard; // Fokus: Kern löst sich gerastert mit auf
-      gl_FragColor = vec4(mix(vec3(.003, .008, .011), cCore + cBone * vL * .05, vK), 1.);
+      vec3 dunkel = cCore + cBone * vL * .05, col = dunkel;
+      if (uGlatt > .5) {
+        // Glatt wie das Gehirn: Licht von oben vorn (warm), ein kühles Gegenlicht, Glanzpunkt; Rinnen und Kanal liegen im Schatten (vAo)
+        vec3 n = normalize(vNw), V = normalize(vVw), L = normalize(LDIR), H = normalize(L + V), Lk = normalize(vec3(-.55, .1, -.3));
+        float nv = max(dot(n, V), 0.), lam = clamp((dot(n, L) + .18) / 1.18, 0., 1.), nh = max(dot(n, H), 0.), rim = pow(1. - nv, 3.);
+        float kuehl = clamp((dot(n, Lk) + .3) / 1.3, 0., 1.), oben = .5 + .5 * n.y, tal = mix(.3, 1., vAo);
+        float on = (1. - step(.5, abs(vInfo.x - uZone))) * uZoneAmt, disc = step(.5, vInfo.y), edge = vInfo.z;
+        float glanz = (pow(nh, 54.) * .55 + pow(nh, 12.) * .12) * tal;
+        // Knochen: Wirbelkörper hell, Deckplatten eine Spur heller, Bogen und Fortsätze ruhiger (Rangfolge wie bei den Punkten)
+        float platte = edge < 0. ? 0. : smoothstep(.74, .9, edge), fort = step(edge, -.5);
+        float licht = (.07 + .13 * oben + .62 * lam * lam) * tal;
+        vec3 bone = cBone * licht * (1. + platte * .1) * mix(1., .82, fort) + cBlue * kuehl * .11 * tal + vec3(1., .96, .9) * glanz + cBlue * rim * .16;
+        bone = mix(bone, cAmber * (licht * 1.25 + .05) + vec3(.9, .5, .2) * kuehl * .06 + vec3(1., .93, .8) * glanz * .9 + cAmber * rim * .22, on * .92);
+        float red = uDiscMode > 1.5 ? 0. : uDiscMode > .5 ? 1. : on;
+        vec3 dc = mix(cDiscD, cDiscA, red), scheibe = dc * (.1 + .16 * oben + .66 * lam) * (1. + on * .3) + vec3(.9, .96, 1.) * (pow(nh, 30.) * .4) + dc * rim * .3;
+        col = mix(bone, scheibe, disc);
+        float g = exp(-pow((vY - uCut) * 9., 2.)), sc = exp(-pow((vY - uScan) * 16., 2.)) * uScanAmt;
+        col = mix(col, cAmber * 1.3, g); col = mix(col, cAmber * 1.5 + vec3(.15), sc * .85);
+        col = mix(dunkel, col, smoothstep(.0, .22, nv));
+      }
+      gl_FragColor = vec4(mix(vec3(.003, .008, .011), col, vK), 1.);
       #include <colorspace_fragment>
     }`,
 });
@@ -634,7 +665,7 @@ const boneMat = new THREE.ShaderMaterial({
       float sc = exp(-pow((p.y - uScan) * 16., 2.)) * uScanAmt; // Scanner: Band unter der Scan-Linie leuchtet
       col = mix(col, cAmber * 1.5 + vec3(.15), sc * .85);
       col = mix(col, cAmber * 1.15, fo * .75);
-      vVis = step(uCut, p.y) * uOn * step(fo, .97);
+      vVis = step(uCut, p.y) * uOn * step(fo, .97) * (1. - uGlatt * (1. - step(.02, fo))); // glatt: die Fläche steht – Punkte nur, wo sich die Säule auflöst (Film)
       vec4 mv = viewMatrix * vec4(p, 1.);
       gl_Position = projectionMatrix * mv;
       float pk = ptrK();
@@ -817,7 +848,7 @@ function denseRegion(i) {
 }
 function denseTick(dt, want) {
   const D = DENSE;
-  if (!det || !bones) return;
+  if (!det || !bones || sU.uGlatt.value > 0.5) return; // glatt: keine dichte Punktwolke in der Nahansicht
   if (D.obj && want !== D.idx) { D.k = Math.max(0, D.k - dt * 5); if (D.k === 0) { spineGroup.remove(D.obj); D.obj = null; D.idx = -1; } }
   else if (D.obj) D.k = reduced ? 1 : Math.min(1, D.k + dt * 1.6);
   if (D.obj) D.obj.geometry.setDrawRange(0, Math.round(D.obj.userData.n * D.k * D.k * (3 - 2 * D.k)));
@@ -854,6 +885,7 @@ function spineSwap(d, sl) {
     s.d = s.d0 * (d.dScale || 1) / (1 + (k - 1) * 0.7); ZOOM[i] = ZOOM0[i] * (1 + (k - 1) * 0.5); // abgeschwächt: PC 70 % (Schilder), Handy 50 % (Karte, Aufzug)
   });
   sU.uEcht.value = d.echt ? 1 : 0; // Punkt 4: Schattierung mit Rangfolge nur für „echt“
+  sU.uGlatt.value = SGLATT && d.coreGeo && d.coreGeo.attributes.aInfo ? 1 : 0; // glatt nur mit den echten Netzen (Abschnitt und Art je Ecke)
   spineGroup.clear(); DENSE.obj = null; DENSE.idx = -1; // dichte Wolke gehört zur alten Form
   if (!d.objs) {
     const core = new THREE.Mesh(d.coreGeo, coreMat);

@@ -236,7 +236,7 @@ vec3 dreh(vec3 p){ float c = cos(uOrt.w), s = sin(uOrt.w); return vec3(c*p.x + s
 const VERT = KOPF + `
 in vec3 aPos; in vec3 aNrm; in vec4 aInf; in vec3 aZiel; // aZiel (Runde 2, Schlussbild): Ort in der Schrift (Bildpunkte der Bühne), z = Reihenfolge 0 … 1; x < −9000: kein Ziel
 uniform vec3 uFlug; // x Flug (0 … 1) · y die gelandeten Punkte blenden aus · z Größe eines Schriftpunkts
-uniform float uDpr, uBau, uFade, uGr, uLiege, uHeim, uLicht, uMax, uGanz, uHock, uGrK; uniform vec3 uBod; uniform vec4 uHand; uniform float uArt, uOhne; // uArt 1: die Figur als kühle Gestalt (Schlussbild) · uOhne 1: ohne Boden, Liege, Zuhause // uHand (Etappe 4): x an · y Seite des Arms · z, w: der Unterarm blendet zwischen diesen Höhen der Ruhelage ein
+uniform float uDpr, uBau, uFade, uGr, uLiege, uHeim, uLicht, uMax, uGanz, uHock, uGrK, uKp; uniform vec3 uBod; uniform vec4 uHand; uniform float uArt, uOhne; // uArt 1: die Figur als kühle Gestalt (Schlussbild) · uOhne 1: ohne Boden, Liege, Zuhause // uHand (Etappe 4): x an · y Seite des Arms · z, w: der Unterarm blendet zwischen diesen Höhen der Ruhelage ein
 out vec3 vCol; out float vSize; out float vSoft;
 void main(){
   float kl = aInf.x, cw = cos(uView.w), sw = sin(uView.w);
@@ -284,7 +284,7 @@ void main(){
   float staerke = kl < .5 ? 1.05 : kl < 1.5 ? .9 : kl < 2.5 ? .7 : kl < 3.5 ? .8 : 1.4;
   vec3 col = base * (.15 + .4 * key) + mix(base, bern, .5) * rim * .95;
   if (uArt > .5) { vec3 kuehl = mix(vec3(.24, .56, .66), vec3(.93, .9, .84), key); col = kuehl * (.12 + .5 * key) + mix(kuehl, vec3(.7, .9, .95), .5) * rim * .9; staerke = .95; }
-  float a = staerke * li * uFade * smoothstep(-.2, .05, facing);
+  float a = staerke * li * uFade * uKp * smoothstep(-.2, .05, facing); // uKp (Probe „glatt“): steht die glatte Gestalt, treten ihre Punkte zurück
   vec2 sB = uAnchor + vec2(q.x - uView.x, -(q.y - uView.y)) * uView.z; float gr = uGr * uDpr, flug = 0.;
   if (uFlug.x > 0.) { // der Therapeut löst sich auf: ein Teil seiner Punkte fliegt in Bögen in die Schrift „nicht ich.“, der Rest verweht als feiner Staub
     if (aZiel.x > -9000.) { float e = clamp(uFlug.x * 1.6 - aZiel.z * .6, 0., 1.); e = e * e * (3. - 2. * e); float bg = sin(e * 3.14159);
@@ -314,6 +314,173 @@ void main(){ vec3 n = vec3(0., 0., 1.); vec3 q = blick(dreh(koerperPose(aPos, aP
 const LEER = `#version 300 es
 precision mediump float; out vec4 o; void main(){ o = vec4(0.); }`;
 
+// ---- Glatte Körper (Probe ?glatt=1; Kai 19.12.2026: „zu viele Partikel … Figuren, Therapeut, Wirbelsäule im Stil wie das Gehirn …
+// gewisse Übergänge mit Partikeln beibehalten, wie eine Mischung/Fusion“). Regel: was man anfassen kann, ist glatt; was sich wandelt, ist Staub.
+// Beide Gestalten sind dasselbe Hautnetz, das schon für die Verdeckung im Shader gestellt wird – hier bekommt es Farbe und Licht:
+// die Figur glänzend in den Farben der Seite (wie das glatte Gehirn, hirnglatt.js), der Therapeut matt und ruhig (Kasack, Hose, Haut als Töne).
+// Licht: warm von der Lampe (rechts oben, folgt uLichtG – vor dem Einschalten steht alles im kühlen Licht des Fensters), kühle Kante von links.
+// Der Rand läuft weich in den Grund (keine Treppen ohne Kantenglättung); Mulden sind dunkler (Krümmung je Ecke, einmal gerechnet).
+const KLEID_GLSL = `
+float uaG(vec3 q){ float xb = 36.3 + max(0., 78. - q.y) * .07, hw = .4 + 4.6 * smP(76., 84., q.y); return q.y < 97. ? smP(xb - hw, xb + hw, q.x) : 0.; }
+float kleidG(vec3 p){ vec3 q = vec3(abs(p.x), p.yz); float y = q.y;
+  if (y > 147.) return 0.;
+  if (uaG(q) > .5) return y > 94.4 ? 1. : y > 92.6 ? 4. : 0.;
+  if (y > -15.) { if (y > 124. && p.z > 0. && q.x < (y - 124.) * .4) return 0.; if (y > 124. && p.z > 0. && q.x < (y - 124.) * .4 + 1.8) return 4.; return y < -13.2 ? 4. : 1.; }
+  if (y > -176.) return 2.;
+  if (y > -177.8) return 4.;
+  return y > -188. ? 0. : 3.; }
+`;
+const GL_VERT = KOPF + KLEID_GLSL + `
+in vec3 aPos; in vec3 aNrm; in float aKr; in float aCov; // aCov (nur Haut der Figur): 1 = hier liegt Muskel dicht unter der Haut
+uniform vec4 uHandG; // x an (nur Hand und Unterarm, Etappe 4) · y Seite · z, w: der Unterarm blendet zwischen diesen Höhen ein
+out float vHand;
+uniform float uWer, uMusk; // uWer: 0 Therapeut (Kleidung sitzt über der Haut, Stoff fällt glatt) · 1 Haut der Figur · 2 Muskel-Hülle der Figur
+out vec3 vN; out vec3 vR; out float vKr; out float vCov; out float vNaht;
+// Gewicht des Arms wie in koerperPose (0 Rumpf … 1 Arm): dazwischen liegt die Hautfalte der Achsel, die sich mit dem gehobenen Arm dehnt
+float waG(vec3 q){ float xb = 36.3 + max(0., 78. - q.y) * .07, hw = .4 + 4.6 * smP(76., 84., q.y), seite = smP(xb - hw, xb + hw, q.x); if (q.y < 97.) return seite;
+  float t = (q.x - 38.5) * .985 - (q.y - 126.5) * .17; return smP(-6., 6., t) * (1. - (1. - seite) * (1. - smP(97., 110., q.y))); }
+// Kopf, Hände und Füße der Figur bleiben Haut (Kai 25.11.: keine dunklen Stellen wie an den Augen; die Sehnen der Hände und Füße wären als Fläche nur Fäden)
+float hautOrt(vec3 r){ float kopf = smP(134., 141., r.y) * (1. - smP(34., 38., abs(r.x))), hand = smP(16., 9., r.y) * smP(45., 49., abs(r.x)), fuss = smP(-176., -183., r.y); return max(kopf, max(hand, fuss)); }
+void main(){
+  vec3 p = aPos, n = aNrm;
+  if (uWer < .5) {
+    float kl = kleidG(p), ua = uaG(vec3(abs(p.x), p.yz));
+    if ((kl > .5 && kl < 1.5 || kl > 3.5) && ua < .5 && p.y < 124.) {
+      float k = (p.y < 40. ? .88 : .8) * min(1., (124. - p.y) / 14.); vec2 c = normalize(vec2(p.x / 1296., (p.z + 2.) / 625.) + 1e-6);
+      n = normalize(vec3(mix(n.x, c.x, k), n.y * (1. - k), mix(n.z, c.y, k)));
+    } else if (kl > 1.5 && kl < 2.5 && p.y > -78.) {
+      float k = .85 * min(1., (p.y + 78.) / 26.); vec2 c = normalize(vec2(p.x - sign(p.x) * 17.5, p.z + 3.) + 1e-6);
+      n = normalize(vec3(mix(n.x, c.x, k), n.y * (1. - k), mix(n.z, c.y, k)));
+    }
+    p += aNrm * (kl < .5 ? 0. : kl < 1.5 ? 1.5 : kl < 2.5 ? .8 : kl < 3.5 ? .6 : 1.6);
+  }
+  // Figur mit Muskeln: wo Muskel dicht unter der Haut liegt, taucht die Haut unter ihn (die Muskeln stehen frei); in den Lücken der Hülle
+  // (Knie, Schienbein, Leiste) und an Kopf, Händen, Füßen bleibt sie an ihrem Ort und schließt die Gestalt
+  float tauch = uMusk > .5 && uWer > .5 && uWer < 1.5 ? smP(.15, .85, aCov) * (1. - hautOrt(aPos)) : 0.;
+  p -= aNrm * 8. * tauch;
+  vec3 P = koerperPose(p, aPos, n); P = dreh(P) + uOrt.xyz; n = dreh(normalize(n));
+  vec3 q = blick(P); float cw = cos(uView.w), sw = sin(uView.w);
+  vN = vec3(cw*n.x + sw*n.z, n.y, -sw*n.x + cw*n.z); vR = aPos; vKr = aKr; vCov = tauch; { float wa = waG(vec3(abs(aPos.x), aPos.yz)); vNaht = wa * (1. - wa) * 4.; }
+  { float xb = mix(46., 35., smP(30., 55., aPos.y));
+    vHand = mix(1., step(0., aPos.x * uHandG.y) * smP(xb - 2., xb + 2., abs(aPos.x)) * step(-48., aPos.y) * step(aPos.y, 80.) * (1. - smP(uHandG.z, uHandG.w, aPos.y)), uHandG.x); }
+  gl_Position = vec4(bild(q), clamp(-q.z / 400., -.99, .99), 1.);
+}`;
+const GL_FRAG = `#version 300 es
+precision highp float;
+in vec3 vN; in vec3 vR; in float vKr; in float vCov; in float vNaht; in float vHand; out vec4 o;
+uniform float uWer, uK, uLichtG, uNeig, uMusk, uTiefe, uStilT; // uMusk 1: die Figur zeigt ihre Muskeln, Haut nur an Kopf, Händen, Füßen und in den Lücken · uTiefe 1: Durchgang nur für die Tiefe
+float smP(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
+` + KLEID_GLSL + `
+vec3 farbe(float t){
+  vec3 c0 = vec3(1., .79, .30), c1 = vec3(1., .55, .22), c2 = vec3(.93, .28, .36), c3 = vec3(.80, .27, .62);
+  vec3 c4 = vec3(.52, .38, .88), c5 = vec3(.24, .53, .92), c6 = vec3(.16, .74, .73), c7 = vec3(.47, .80, .42);
+  float x = fract(t) * 8., f = fract(x); f = f * f * (3. - 2. * f);
+  vec3 a = x < 1. ? c0 : x < 2. ? c1 : x < 3. ? c2 : x < 4. ? c3 : x < 5. ? c4 : x < 6. ? c5 : x < 7. ? c6 : c7;
+  vec3 b = x < 1. ? c1 : x < 2. ? c2 : x < 3. ? c3 : x < 4. ? c4 : x < 5. ? c5 : x < 6. ? c6 : x < 7. ? c7 : c0;
+  return mix(a, b, f);
+}
+void main(){
+  // die Haut der Figur unter den Muskeln ist nur Unterlage: in der Falte der Achsel würde sie sich mit dem gehobenen Arm zu einem Segel dehnen – dort entfällt sie
+  if (uMusk > .5 && uWer > .5 && uWer < 1.5 && vCov > .35 && vNaht > .12) discard;
+  if (vHand < .04) discard; // Etappe 4: nur Hand und Unterarm
+  if (uTiefe > .5) { o = vec4(0.); return; }
+  vec3 n = normalize(vN); n = normalize(vec3(n.x, n.y, n.z + n.y * uNeig));
+  vec3 Lw = normalize(vec3(.5, .62, .6)), Lk = normalize(vec3(-.62, .3, .42)), Hw = normalize(Lw + vec3(0., 0., 1.));
+  float warm = clamp((dot(n, Lw) + .35) / 1.35, 0., 1.), kuehl = clamp((dot(n, Lk) + .2) / 1.2, 0., 1.);
+  float tal = 1. - .55 * smoothstep(.02, .5, vKr), grat = smoothstep(.0, .5, -vKr);
+  if (uWer > 1.5) { float frei = 1. - vKr; tal = mix(.16, 1., frei * frei * (3. - 2. * frei)); grat = 0.; }
+  float nh = max(dot(n, Hw), 0.), rand = pow(1. - clamp(n.z, 0., 1.), 3.);
+  vec3 lw = vec3(1., .9, .76) * uLichtG, lk = vec3(.42, .62, .86) * (.5 + .5 * (1. - uLichtG));
+  vec3 c;
+  if (uWer > .5) {
+    float t = .93 - vR.y / 408. * .86 + atan(vR.x, vR.z + 6.) / 6.2832 * .2;
+    vec3 col = farbe(t);
+    if (uMusk > .5 && uWer < 1.5) col = mix(vec3(dot(col, vec3(.3, .55, .15))), col, mix(.6, 1., vCov)) * mix(.9, .42, vCov); // Haut: dieselben Farben, ruhiger – die Muskeln führen; unter den Muskeln liegt sie im Schatten
+    float glanz = (pow(nh, 60.) * .7 + pow(nh, 12.) * .14) * (uMusk > .5 && uWer < 1.5 ? mix(.5, .15, vCov) : 1.);
+    c = col * (.1 + .8 * warm * (.25 + .75 * uLichtG) + .22 * kuehl) * tal + lw * glanz * tal + vec3(.3, .62, .78) * rand * .34 * tal + col * grat * .05;
+  } else {
+    float kl = kleidG(vR);
+    float weich = clamp((dot(n, Lw) + .7) / 1.7, 0., 1.);
+    if (uStilT > .5) { // Vergleich ?th=2: matt wie Porzellan – Kasack hell, Hose in ruhigem Petrol, Haut als warmer Steinton
+      vec3 col = kl < .5 ? (vR.y < -150. ? vec3(.74, .75, .73) : vec3(.66, .58, .52)) : kl < 1.5 ? vec3(.88, .88, .85) : kl < 2.5 ? vec3(.2, .3, .36) : kl < 3.5 ? vec3(.74, .75, .73) : vec3(.6, .64, .64);
+      c = col * (.1 + .62 * weich * lw + .2 * kuehl * lk) * mix(1., tal, .5) + lw * pow(nh, 7.) * .05 + mix(vec3(.36, .6, .76), lw, .35) * rand * .26;
+    } else { // aus Licht: ein Körper aus dunklem Glas, den nur seine Kanten zeichnen – warm zur Lampe, kühl zum Fenster; die Kleidung ist nur ein Ton
+      vec3 ton = kl < .5 ? vec3(.95, .7, .46) : kl < 1.5 ? vec3(.86, .9, .92) : kl < 2.5 ? vec3(.36, .56, .68) : kl < 3.5 ? vec3(.8, .84, .86) : vec3(.9, .93, .94);
+      float innen = kl < .5 ? .2 : kl < 1.5 ? .26 : kl < 2.5 ? .13 : kl < 3.5 ? .2 : .36, fr = pow(1. - clamp(n.z, 0., 1.), 2.1);
+      vec3 kante = mix(lk * 1.05, lw * 1.2, smoothstep(-.35, .45, dot(n, Lw)));
+      c = vec3(.035, .075, .095) + ton * innen * (.3 + .7 * weich * (.4 + .6 * uLichtG)) * mix(1., tal, .4) + mix(ton, kante, .7) * fr * 1.05;
+    }
+  }
+  float a = uK * smoothstep(.02, .22, n.z) * vHand;
+  o = vec4(min(c, vec3(1.)) * a, a);
+}`;
+// Muskel-Hülle (muskel/huelle): Normalen über gleiche Orte verschweißt (die Hülle besteht aus vielen Teilen – sonst zeigt der Glanz jede Naht);
+// statt der Krümmung trägt sie die gemessene Verdeckung je Ecke aus der Datei (Rinnen zwischen den Muskeln, 0 frei … 1 tief)
+function huelleGlatt(h) {
+  const P = h.pos, I = h.idx, nv = P.length / 3, ort = new Map(), gr = new Uint32Array(nv); let ng = 0;
+  for (let i = 0; i < nv; i++) { const k = Math.round(P[i * 3] * 50) + ':' + Math.round(P[i * 3 + 1] * 50) + ':' + Math.round(P[i * 3 + 2] * 50); let g = ort.get(k); if (g === undefined) { g = ng++; ort.set(k, g); } gr[i] = g; }
+  const A = new Float32Array(ng * 3), N = new Float32Array(nv * 3), kr = new Float32Array(nv);
+  for (let k = 0; k < I.length; k += 3) {
+    const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], wx = P[c] - P[a], wy = P[c + 1] - P[a + 1], wz = P[c + 2] - P[a + 2];
+    const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+    for (const e of [I[k], I[k + 1], I[k + 2]]) { const g = gr[e] * 3; A[g] += nx; A[g + 1] += ny; A[g + 2] += nz; }
+  }
+  for (let i = 0; i < nv; i++) { const g = gr[i] * 3, l = Math.hypot(A[g], A[g + 1], A[g + 2]) || 1; N[i * 3] = A[g] / l; N[i * 3 + 1] = A[g + 1] / l; N[i * 3 + 2] = A[g + 2] / l; kr[i] = h.ao[i] / 255; }
+  return { nrm: N, kr };
+}
+// Wo liegt Muskel dicht unter der Haut? Je Ecke der Haut entlang der Normalen nach innen gemessen (bis 8 Einheiten tief, 3 seitlich) gegen
+// die Ecken der Muskel-Hülle; danach weich über die Kanten verteilt. Dort tritt die Haut zurück und die Muskeln stehen frei (wie figur.js).
+function hautBedeckt(haut, hu, N) {
+  const P = haut.pos, I = haut.idx, nv = P.length / 3, Q = hu.pos, CG = 6, G = new Map(), gk = (x, y, z) => (Math.floor(x / CG) + 512) + (Math.floor(y / CG) + 512) * 1024 + (Math.floor(z / CG) + 512) * 1048576;
+  for (let i = 0; i < Q.length; i += 3) { const k = gk(Q[i], Q[i + 1], Q[i + 2]), l = G.get(k); if (l) l.push(i); else G.set(k, [i]); }
+  let cov = new Float32Array(nv);
+  for (let v = 0; v < nv; v++) {
+    const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], nx = N[v * 3], ny = N[v * 3 + 1], nz = N[v * 3 + 2]; let da = 0;
+    for (let s = 0; s < 2 && !da; s++) { const px = x - nx * 4 * s, py = y - ny * 4 * s, pz = z - nz * 4 * s;
+      for (let a = -1; a <= 1 && !da; a++) for (let b = -1; b <= 1 && !da; b++) for (let c = -1; c <= 1 && !da; c++) {
+        const l = G.get(gk(px + a * CG, py + b * CG, pz + c * CG)); if (!l) continue;
+        for (const i of l) { const dx = Q[i] - x, dy = Q[i + 1] - y, dz = Q[i + 2] - z, t = -(dx * nx + dy * ny + dz * nz); if (t > -1.5 && t < 8 && dx * dx + dy * dy + dz * dz - t * t < 9) { da = 1; break; } }
+      } }
+    cov[v] = da;
+  }
+  for (let d = 0; d < 2; d++) {
+    const s = new Float32Array(nv), z = new Float32Array(nv);
+    for (let k = 0; k < I.length; k += 3) for (let j = 0; j < 3; j++) { const v = I[k + j], w = I[k + (j + 1) % 3]; s[v] += cov[w]; z[v]++; s[w] += cov[v]; z[w]++; }
+    const o = new Float32Array(nv); for (let i = 0; i < nv; i++) o[i] = cov[i] * 0.5 + (z[i] ? s[i] / z[i] : cov[i]) * 0.5; cov = o;
+  }
+  return cov;
+}
+// Normalen und Krümmung des Hautnetzes in der Ruhelage (einmal): Krümmung > 0 = Mulde (Achsel, Schritt, Hals), < 0 = Grat
+function hautGlatt(haut) {
+  if (haut.glatt) return haut.glatt;
+  if (haut.ao) return (haut.glatt = huelleGlatt(haut));
+  const P = haut.pos, I = haut.idx, nv = P.length / 3, N = new Float32Array(nv * 3), M = new Float32Array(nv * 3), cnt = new Float32Array(nv), len = new Float32Array(nv);
+  for (let k = 0; k < I.length; k += 3) {
+    const e = [I[k], I[k + 1], I[k + 2]], a = e[0] * 3, b = e[1] * 3, c = e[2] * 3;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], wx = P[c] - P[a], wy = P[c + 1] - P[a + 1], wz = P[c + 2] - P[a + 2];
+    const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+    for (let j = 0; j < 3; j++) {
+      const v = e[j] * 3, o1 = e[(j + 1) % 3] * 3, o2 = e[(j + 2) % 3] * 3;
+      N[v] += nx; N[v + 1] += ny; N[v + 2] += nz;
+      M[v] += P[o1] + P[o2]; M[v + 1] += P[o1 + 1] + P[o2 + 1]; M[v + 2] += P[o1 + 2] + P[o2 + 2]; cnt[e[j]] += 2;
+      len[e[j]] += Math.hypot(P[o1] - P[v], P[o1 + 1] - P[v + 1], P[o1 + 2] - P[v + 2]) + Math.hypot(P[o2] - P[v], P[o2 + 1] - P[v + 1], P[o2 + 2] - P[v + 2]);
+    }
+  }
+  let kr = new Float32Array(nv);
+  for (let i = 0; i < nv; i++) {
+    const v = i * 3, l = Math.hypot(N[v], N[v + 1], N[v + 2]) || 1, c = cnt[i] || 1; N[v] /= l; N[v + 1] /= l; N[v + 2] /= l;
+    kr[i] = ((M[v] / c - P[v]) * N[v] + (M[v + 1] / c - P[v + 1]) * N[v + 1] + (M[v + 2] / c - P[v + 2]) * N[v + 2]) / ((len[i] / c) || 1);
+  }
+  // weich verteilen (drei Durchgänge über die Kanten): aus dem Rauschen einzelner Ecken wird die Form der Mulde
+  for (let d = 0; d < 3; d++) {
+    const s = new Float32Array(nv), z = new Float32Array(nv);
+    for (let k = 0; k < I.length; k += 3) for (let j = 0; j < 3; j++) { const v = I[k + j], w = I[k + (j + 1) % 3]; s[v] += kr[w]; z[v]++; s[w] += kr[v]; z[w]++; }
+    const o = new Float32Array(nv); for (let i = 0; i < nv; i++) o[i] = kr[i] * 0.4 + (z[i] ? s[i] / z[i] : kr[i]) * 0.6; kr = o;
+  }
+  return (haut.glatt = { nrm: N, kr });
+}
+
 function programm(gl, vs, fs, attrs) {
   const mk = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('Therapeut: ' + gl.getShaderInfoLog(s)); return s; };
   const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs));
@@ -322,16 +489,18 @@ function programm(gl, vs, fs, attrs) {
   const U = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const nm = gl.getActiveUniform(p, i).name; U[nm.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, nm); }
   return { p, U };
 }
-// opt.sitz: Startbild 4 – mit Liege · opt.lage: Runde 2 – dazu der Hocker am Kopfende
+// opt.sitz: Startbild 4 – mit Liege · opt.lage: Runde 2 – dazu der Hocker am Kopfende · opt.glatt: Probe „glatt“ – beide Körper auch als Fläche
 export function therapeutStage(gl, haut, opt = {}) {
   const P = programm(gl, VERT, FRAG, ['aPos', 'aNrm', 'aInf', 'aZiel']), T = programm(gl, TIEF, LEER, ['aPos']);
+  const G = opt.glatt ? programm(gl, GL_VERT, GL_FRAG, ['aPos', 'aNrm', 'aKr', 'aCov']) : null, HG = G ? hautGlatt(haut) : null;
+  const HU = G && opt.huelle ? opt.huelle : null, HUG = HU ? hautGlatt(HU) : null, COV = HU ? hautBedeckt(haut, HU, HG.nrm) : null; let vaoH = null;
   const puffer = (data, ziel = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(ziel, b); gl.bufferData(ziel, data, gl.STATIC_DRAW); return b; };
   const lege = (i, b, n) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0); };
   let vaoP = null, vaoN = null, vaoK = null, count = 0, nK = 0, px0 = 0, alt = [], nKoerper = 0, zielB = null, zielT = null, zielAlt = true;
   const nI = haut.idx.length, maxPt = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1] || 64;
   function neu(px) {
     alt.forEach((b) => gl.deleteBuffer(b)); alt = [];
-    [vaoP, vaoN, vaoK].forEach((v) => v && gl.deleteVertexArray(v));
+    [vaoP, vaoN, vaoK, vaoH].forEach((v) => v && gl.deleteVertexArray(v)); vaoH = null;
     // Punktabstand in Bildpunkten: am Handy feiner (hohe Pixeldichte), am PC etwas weiter
     const abstand = px >= 1.25 ? 2.15 : 1.7, B = baue(haut, abstand / px, opt); count = B.n; px0 = px;
     const mk = (d, z) => { const b = puffer(d, z); alt.push(b); return b; };
@@ -339,9 +508,10 @@ export function therapeutStage(gl, haut, opt = {}) {
     lege(0, mk(B.pos), 3); lege(1, mk(B.nrm), 3); lege(2, mk(B.inf), 4);
     nKoerper = B.nk; zielB = mk(new Float32Array(count * 3).fill(-1e5)); lege(3, zielB, 3); zielAlt = true;
     vaoN = gl.createVertexArray(); gl.bindVertexArray(vaoN);
-    lege(0, mk(B.ruhe), 3); mk(B.idx, gl.ELEMENT_ARRAY_BUFFER);
+    lege(0, mk(B.ruhe), 3); if (HG) { lege(1, mk(HG.nrm), 3); lege(2, mk(HG.kr), 1); if (COV) lege(3, mk(COV), 1); } mk(B.idx, gl.ELEMENT_ARRAY_BUFFER);
     nK = B.kern.length / 3; vaoK = null;
     if (nK) { vaoK = gl.createVertexArray(); gl.bindVertexArray(vaoK); lege(0, mk(B.kern), 3); }
+    if (HU) { vaoH = gl.createVertexArray(); gl.bindVertexArray(vaoH); lege(0, mk(HU.pos), 3); lege(1, mk(HUG.nrm), 3); lege(2, mk(HUG.kr), 1); mk(HU.idx, gl.ELEMENT_ARRAY_BUFFER); }
     gl.bindVertexArray(null);
   }
   // Runde 2: lage (0/1) – Liege ganz, Boden unter der Liege, Hocker; grK: Punktgröße folgt dem Maßstab des Blicks
@@ -371,7 +541,7 @@ export function therapeutStage(gl, haut, opt = {}) {
         gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.depthMask(false);
         gl.useProgram(P.p); blick(P, u);
         gl.uniform1f(P.U.uDpr, u.dpr); gl.uniform1f(P.U.uBau, 1); gl.uniform1f(P.U.uFade, u.fade); gl.uniform1f(P.U.uLiege, 0); gl.uniform1f(P.U.uHeim, 0); gl.uniform1f(P.U.uLicht, 1); gl.uniform1f(P.U.uMax, maxPt);
-        gl.uniform1f(P.U.uGr, (u.px >= 1.25 ? 1.55 : 1.25) * Math.min(2, Math.max(0.8, u.s / u.px))); gl.uniform4f(P.U.uHand, 0, 1, 0, 1); szene(0, 1);
+        gl.uniform1f(P.U.uGr, (u.px >= 1.25 ? 1.55 : 1.25) * Math.min(2, Math.max(0.8, u.s / u.px))); gl.uniform4f(P.U.uHand, 0, 1, 0, 1); szene(0, 1); gl.uniform1f(P.U.uKp, 1);
         gl.bindVertexArray(vaoP);
         poseSetzen(gl, P.U, Z.th); gl.uniform4fv(P.U.uOrt, Z.ort); gl.uniform1f(P.U.uArt, 0); gl.uniform1f(P.U.uOhne, 0); gl.drawArrays(gl.POINTS, 0, count);
         poseSetzen(gl, P.U, Z.fig); gl.uniform4f(P.U.uOrt, 0, 0, 0, 0); gl.uniform1f(P.U.uArt, 1); gl.uniform1f(P.U.uOhne, 1); gl.drawArrays(gl.POINTS, 0, count);
@@ -379,25 +549,56 @@ export function therapeutStage(gl, haut, opt = {}) {
         gl.bindVertexArray(null); gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
         return;
       }
+      if (u.nurHand && G && u.glatt) { // Etappe 4 in der Probe „glatt“: Hand und Unterarm als Fläche (aus Glas und Licht wie der Therapeut), über der Hülle
+        gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
+        gl.useProgram(G.p); blick(G, u); gl.bindVertexArray(vaoN); poseSetzen(gl, G.U, Z.th); gl.uniform4fv(G.U.uOrt, Z.ort);
+        gl.uniform1f(G.U.uWer, 0); gl.uniform1f(G.U.uMusk, 0); gl.uniform4f(G.U.uHandG, 1, 1, 26, 60);
+        gl.colorMask(false, false, false, false); gl.disable(gl.BLEND); gl.uniform1f(G.U.uTiefe, 1); gl.drawElements(gl.TRIANGLES, nI, gl.UNSIGNED_INT, 0);
+        gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.uniform1f(G.U.uTiefe, 0); gl.uniform1f(G.U.uK, u.fade); gl.uniform1f(G.U.uLichtG, 1); gl.uniform1f(G.U.uNeig, (u.tilt || 0) + (u.tiltD || 0)); gl.uniform1f(G.U.uStilT, opt.glatt === 2 ? 1 : 0);
+        gl.drawElements(gl.TRIANGLES, nI, gl.UNSIGNED_INT, 0);
+        gl.uniform4f(G.U.uHandG, 0, 1, 0, 1); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(null); gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
+        return;
+      }
       if (u.nurHand) { // Etappe 4: nur Hand und Unterarm, leuchtend über der Hülle (keine Tiefe – die Figur ist dort durchscheinend)
         gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.useProgram(P.p); blick(P, u); poseSetzen(gl, P.U, Z.th); gl.uniform4fv(P.U.uOrt, Z.ort);
         gl.uniform1f(P.U.uDpr, u.dpr); gl.uniform1f(P.U.uBau, 1); gl.uniform1f(P.U.uFade, u.fade); gl.uniform1f(P.U.uLiege, 0); gl.uniform1f(P.U.uHeim, 0); gl.uniform1f(P.U.uLicht, 1); gl.uniform1f(P.U.uMax, maxPt);
-        gl.uniform1f(P.U.uGr, (u.px >= 1.25 ? 1.55 : 1.25) * Math.min(4.2, Math.max(1, 0.86 * u.s / u.px))); gl.uniform4f(P.U.uHand, 1, 1, 26, 60); szene(0, 1); // die Punkte wachsen mit dem Maßstab des Blicks – die Hand bleibt geschlossen
+        gl.uniform1f(P.U.uGr, (u.px >= 1.25 ? 1.55 : 1.25) * Math.min(4.2, Math.max(1, 0.86 * u.s / u.px))); gl.uniform4f(P.U.uHand, 1, 1, 26, 60); szene(0, 1); gl.uniform1f(P.U.uKp, 1); // die Punkte wachsen mit dem Maßstab des Blicks – die Hand bleibt geschlossen
         gl.bindVertexArray(vaoP); gl.drawArrays(gl.POINTS, 0, count); gl.bindVertexArray(null);
         return;
       }
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.colorMask(false, false, false, false); gl.disable(gl.BLEND);
-      gl.useProgram(T.p); blick(T, u); gl.bindVertexArray(vaoN);
-      if (u.bau > 0.35 && !(F && F[0] > 0.02)) { poseSetzen(gl, T.U, Z.th); gl.uniform4fv(T.U.uOrt, Z.ort); gl.drawElements(gl.TRIANGLES, nI, gl.UNSIGNED_INT, 0); } // solange der Therapeut noch Staub ist, verdeckt er nichts
-      poseSetzen(gl, T.U, Z.fig); gl.uniform4f(T.U.uOrt, 0, 0, 0, 0); gl.drawElements(gl.TRIANGLES, nI, gl.UNSIGNED_INT, 0);
-      if (vaoK && (u.liege || 0) > 0.5) { poseSetzen(gl, T.U, null); gl.bindVertexArray(vaoK); gl.drawArrays(gl.TRIANGLES, 0, nK); }
+      // Probe „glatt“: gT, gF (0 … 1) = wie weit Therapeut und Figur als Fläche stehen. Tiefe und Farbe kommen dann aus demselben Programm
+      // (gleiche Rechnung, gleiche Tiefe); die Kleidung des Therapeuten sitzt über der Haut.
+      // (im Schlussbild blendet die Fläche des Therapeuten bis Flug 0,1 aus – so lange verdeckt er noch, dann sind es nur noch seine Punkte)
+      const gT = G ? (u.gT || 0) * u.fade : 0, gF = G ? (u.gF || 0) * u.fade : 0, thDa = u.bau > 0.35 && !(F && F[0] > (G && u.gT !== undefined ? 0.1 : 0.02)), glattDa = gT > 0.004 || gF > 0.004;
+      const koerper = (Q, wer) => { // wer: 0 Therapeut · 1 Figur
+        if (wer === 0) { poseSetzen(gl, Q.U, Z.th); gl.uniform4fv(Q.U.uOrt, Z.ort); } else { poseSetzen(gl, Q.U, Z.fig); gl.uniform4f(Q.U.uOrt, 0, 0, 0, 0); }
+        if (Q === G) { gl.uniform1f(G.U.uWer, wer); gl.uniform1f(G.U.uMusk, wer === 1 && vaoH ? 1 : 0); }
+        // die Figur: erst die Muskel-Hülle, dann die Haut darüber (nur wo kein Muskel liegt; ihr Saum läuft weich aus)
+        if (Q === G && wer === 1 && vaoH) { gl.uniform1f(G.U.uWer, 2); gl.bindVertexArray(vaoH); gl.drawElements(gl.TRIANGLES, HU.idx.length, gl.UNSIGNED_INT, 0); gl.bindVertexArray(vaoN); gl.uniform1f(G.U.uWer, 1); }
+        gl.drawElements(gl.TRIANGLES, nI, gl.UNSIGNED_INT, 0);
+      };
+      const Q0 = glattDa ? G : T;
+      gl.useProgram(Q0.p); blick(Q0, u); gl.bindVertexArray(vaoN); if (Q0 === G) gl.uniform1f(G.U.uTiefe, 1);
+      if (thDa) koerper(Q0, 0); // solange der Therapeut noch Staub ist, verdeckt er nichts
+      koerper(Q0, 1);
+      if (vaoK && (u.liege || 0) > 0.5) { gl.useProgram(T.p); blick(T, u); poseSetzen(gl, T.U, null); gl.uniform4f(T.U.uOrt, 0, 0, 0, 0); gl.bindVertexArray(vaoK); gl.drawArrays(gl.TRIANGLES, 0, nK); }
       gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.depthMask(false);
+      if (glattDa) { // die Flächen: deckend gemischt, der Rand läuft weich aus; danach gilt wieder die Mischart der Punkte
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.useProgram(G.p); gl.bindVertexArray(vaoN); gl.uniform1f(G.U.uTiefe, 0); gl.uniform1f(G.U.uLichtG, u.licht === undefined ? 1 : u.licht); gl.uniform1f(G.U.uNeig, (u.tilt || 0) + (u.tiltD || 0)); gl.uniform1f(G.U.uStilT, opt.glatt === 2 ? 1 : 0);
+        if (thDa && gT > 0.004) { gl.uniform1f(G.U.uK, gT); koerper(G, 0); }
+        if (gF > 0.004) { gl.uniform1f(G.U.uK, gF); koerper(G, 1); }
+        gl.blendFunc(gl.ONE, gl.ONE);
+      }
       gl.useProgram(P.p); blick(P, u); poseSetzen(gl, P.U, Z.th); gl.uniform4fv(P.U.uOrt, Z.ort);
       gl.uniform1f(P.U.uDpr, u.dpr); gl.uniform1f(P.U.uBau, u.bau); gl.uniform1f(P.U.uFade, u.fade); gl.uniform1f(P.U.uLiege, u.liege || 0); gl.uniform1f(P.U.uHeim, u.heim || 0); gl.uniform1f(P.U.uLicht, u.licht === undefined ? 1 : u.licht); gl.uniform1f(P.U.uMax, maxPt);
       const grK = Z.lage ? Math.min(1.8, Math.max(0.85, u.s / u.px)) : 1;
       gl.uniform1f(P.U.uGr, (u.px >= 1.25 ? 1.55 : 1.25) * grK); gl.uniform4f(P.U.uHand, 0, 1, 0, 1); szene(Z.lage || 0, grK, F);
-      gl.bindVertexArray(vaoP); gl.drawArrays(gl.POINTS, 0, count);
+      const kp = G ? 1 - (u.gT || 0) : 1; gl.uniform1f(P.U.uKp, kp); // steht der Therapeut als Fläche, werden seine Punkte gar nicht erst gezeichnet
+      gl.bindVertexArray(vaoP); if (kp > 0.004) gl.drawArrays(gl.POINTS, 0, count); else gl.drawArrays(gl.POINTS, nKoerper, count - nKoerper);
       gl.bindVertexArray(null); gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
     },
   };

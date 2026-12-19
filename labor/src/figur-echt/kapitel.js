@@ -191,7 +191,8 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   // löst sich auf – seine Punkte schreiben das „nicht ich.“ des Leitsatzes, sie steht allein auf; s = Zeit im Bild) oder eine Station der Fahrt (st = Index in TP_ST). Zwischen zwei Bildern der Szene
   // löst sich alles in feinen Staub und sammelt sich neu (w: 0 … 1, Wechsel bei W_UM); zwischen Szene und Station blendet die Zeichenfläche (bl, op).
   // d = so lange steht ein Takt, bevor es von selbst weitergeht (Sekunden) · g = Hände unter dem Kopf (0 … 1) · hero = Starttext (1 … 0)
-  const SZ = { m: 0, zm: 0, w: 1, g: 0, bl: null, op: 1, zk: 0, hero: 1, i: 0, tt: 0, s: 0, rueck: false, opS: '', emO: '', endAn: false, auto: true, halt: false, fS: '', tipp: false }, W_UM = 0.42, W_DAUER = 1.3;
+  const KGLATT = Q.get('glatt') === '1' && /^5$/.test(Q.get('heim') || '');
+  const SZ = { m: 0, zm: 0, w: 1, g: 0, bl: null, op: 1, zk: 0, hero: 1, i: 0, tt: 0, s: 0, rueck: false, opS: '', emO: '', endAn: false, auto: true, halt: false, fS: '', tipp: false }, W_UM = 0.42, W_DAUER = KGLATT ? 1.05 : 1.3; // Probe „glatt“: der Wechsel über Staub ist kürzer (Kai 19.12.: zu viele Partikel)
   let BT = [];
   const HS = { st: null, t: -1, an: 0, ziel: 1, par: 0, lx: -1, ly: -1, knopf: null, vor: false, hell: null, raum: 1, fig: 1 };
   const TIPP = FUS4 && (Q.get('tipp') === '1' || HEIM);
@@ -213,6 +214,8 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     inner: START === 'e' || START === 'f' || START === 'i' ? 1 : 0, half: START === 'f' ? 1 : 0, cycle: START === 'g', lens: INNEN ? 1 : 0, lift: INNEN ? 78 : 0 };
   const SCHARF = Q.get('scharf') === '0' ? 0 : 1; // Probe: Gehirn nach dem Rezept des Rückenmarks (reine Farbe, keine weißen Lichter)
   const BUNT = Q.get('bunt') === '1' ? 1 : 0; // ?bunt=1 (Kai 27.11.2026): die Aquarell-Farben auf der ganzen Seite – hier: Muskelfigur in Pigmenten, Gehirn „Bedeutung“
+  // ?glatt=1 (Probe, Kai 19.12.2026: „zu viele Partikel … Figuren, Therapeut, Wirbelsäule im Stil wie das Gehirn, Übergänge mit Partikeln“):
+  // in den Bildern der Behandlung (heim=5) stehen Figur und Therapeut als glatte Flächen (therapeut.js); Punkte bleiben für alles, was sich wandelt
   // Stil des Gehirns (Kai 26.11.2026: „kräftiger, klarer, auffallender“): A hell auf dunkel ist Standard; ?hirn=alt|b|c zum Vergleich
   const HSTIL = HIRN ? ({ alt: 0, a: 1, b: 2, c: 3, 1: 4, 2: 5, 3: 6, 4: 7, 5: 8, 6: 9, 7: 10, 8: 11, 9: 12, 10: 13, 11: 14 }[Q.get('hirn')] ?? (BUNT ? 13 : 1)) : 0, RAUM_H = [1, 0.38, 0.5, 0.38, 0.2, 0.08, 0.85, 0.5, 0.1, 0.06, 0.05, 0.12, 0.12, 0.12, 0.12][HSTIL];
   // Glattes Gehirn (Etappe 3 von „Die Behandlung“, Kais Vorbild vom 13.12.): Fläche statt Punkte – in ?heim=4 Standard, sonst mit ?hirn=12; ?hirn=… schaltet in heim=4 zurück auf die Punkt-Stile
@@ -581,7 +584,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
         st = createStage(gl, pts, relaxCv, document.documentElement.dataset.deep || '#3F86B5');
         if (HEIM2) try { HS.st = hausStage(gl); } catch (e) { console.error(e); HS.st = null; }
         if (GLATT) try { HG = hirnGlattStage(gl, d.parts.filter((q) => q.kind === 'brain2')); } catch (e) { console.error(e); HG = null; }
-        if (HEIM3) try { const haut = d.parts.find((q) => q.id === 'haut/koerper'); TS.st = haut ? therapeutStage(gl, haut, { sitz: HEIM4, lage: HEIM5 }) : null; TS.haut = haut; } catch (e) { console.error(e); TS.st = null; }
+        if (HEIM3) try { const haut = d.parts.find((q) => q.id === 'haut/koerper'); TS.st = haut ? therapeutStage(gl, haut, { sitz: HEIM4, lage: HEIM5, glatt: KGLATT ? (Q.get('th') === '2' ? 2 : 1) : 0, huelle: KGLATT && Q.get('muskel') !== '0' ? d.parts.find((q) => q.kind === 'shell') : null }) : null; TS.haut = haut; } catch (e) { console.error(e); TS.st = null; }
         echt = true; GEO.echt = { LINES: pts.lines, SPLIT: pts.split };
       } else { // Daten fehlen (oder ?figur=heute in Puls): die Figur von heute
         pts = finePoints({ sp: SP, dust: big ? 26 : 14 });
@@ -1212,7 +1215,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     }
     // Startbild 3: Ablauf über die Zeit – der Therapeut tritt auf (bau), der Arm der Figur hebt sich in seine Hände (auf), dann führt er ihn
     // langsam auf und ab (k). Mit der Fahrt (hf) sinkt der Arm und der Therapeut tritt zurück. „Animation aus“ zeigt das fertige Bild.
-    let thNach = null, thPose = null, szStaub = 0;
+    let thNach = null, thPose = null, szStaub = 0, glF = 0;
     if (HEIM3 && TS.st) {
       const hf = 1 - smooth(0.03, 0.3, u);
       if (TS.t < 0) TS.t = HEIM4 && TS.kurz ? 2.5 : 0; else if (!paused && hf > 0.004 && !TS.fix) TS.t += dt;
@@ -1249,7 +1252,11 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
         flug = [clamp((e - 1.2) / 2.3), smooth(3.4, 4.2, e), clamp((EMZ.gr || 2) * 0.86, 1.5, 2.6)]; }
       else Z = liegt ? lagePosen(TS.haut, lgM, { g: easeIO(SZ.g) }) : posen(TS.haut, { k: TS.k, auf: TS.auf, sitz: TS.sitz, steh: HEIM4 ? TS.steh : 0, kopf });
       thPose = Z.fig;
-      if (hf > 0.004) { const fade = hf * hf * (1 - smooth(0.5, 1, staub)); thNach = () => TS.st.draw({ W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, tilt: tiltJ, tiltD, dpr, px: V.A.s, posen: Z, flug, bau: TS.bau * (1 - staub), fade, liege: HEIM4 ? TS.liege : 0, heim: HEIM4 && !liegt ? TS.heim : 0, licht: liegt ? 1 : TS.licht }); }
+      // Probe „glatt“: die Flächen stehen, sobald sich die Punkte gesammelt haben (Ankommen), und treten zurück, sobald sich etwas wandelt
+      // (Staub zwischen zwei Bildern, Auflösen im Schlussbild) – dann übernehmen die Punkte
+      const gS = KGLATT ? 1 - smooth(0, 0.4, staub) : 0, gT = gS * smooth(0.8, 1, TS.bau) * (flug ? 1 - smooth(0, 0.1, flug[0]) : 1), gF = gS * smooth(0.84, 1, still() ? 1 : TS.intro);
+      glF = gF * hf * hf;
+      if (hf > 0.004) { const fade = hf * hf * (1 - smooth(0.5, 1, staub)); thNach = () => TS.st.draw({ gT, gF, W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, tilt: tiltJ, tiltD, dpr, px: V.A.s, posen: Z, flug, bau: TS.bau * (1 - staub), fade, liege: HEIM4 ? TS.liege : 0, heim: HEIM4 && !liegt ? TS.heim : 0, licht: liegt ? 1 : TS.licht }); }
     }
     // Etappe 4 („Die Behandlung“): über der Wirbelsäule von Kapitel 03 liegt die Hand des Therapeuten am Rücken der Hülle – ohne Wahl ruhig
     // zwischen den Schulterblättern, mit jedem gewählten Abschnitt gleitet sie auf dessen Höhe. In der Nahansicht tritt sie zurück
@@ -1259,7 +1266,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
       const ziel = BODY_H / 2 - SEG_BY[TS.hSeg];
       TS.hy = TS.hy == null || sl || paused ? ziel : TS.hy + (ziel - TS.hy) * Math.min(1, dt * 3);
       const ZH = handPosen(TS.haut, TS.hy), fade = FSG.hh * (1 - 0.72 * ((FSG.hun && FSG.hun[0]) || 0));
-      thNach = () => TS.st.draw({ W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, tilt: TILT, dpr, px: V.A.s, posen: ZH, nurHand: 1, fade });
+      thNach = () => TS.st.draw({ W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, tilt: TILT, dpr, px: V.A.s, posen: ZH, nurHand: 1, glatt: KGLATT, fade });
     }
     // Etappe 5 („Die Behandlung“): steht der Leitsatz, kommt das Schlussbild – der Therapeut ist einen Schritt zurückgetreten, die Hände
     // hängen; die Figur steht allein und hebt ihren Arm selbst. Über die Zeit (rund anderthalb Sekunden), nach dem Flug der Schrift.
@@ -1274,7 +1281,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     }
     if (st && hk < 1 && (dirty || !paused || Math.abs(S.us - prevUs) > 1e-5 || mixWas !== mixK || kinoWas !== kinoK)) {
       if (relaxDirty) { st.upload(); if (stOld) stOld.upload(); }
-      const common = { klar: FUS4 ? easeIO(FSG.hz) : null, huelle: FUS4 ? FSG.hh : 0, hun: FUS4 ? FSG.hun : null, seg: SEGM || TAFEL || FUS4 ? SEG.f : null, segK: SEGM || TAFEL || FUS4 ? SEG.k : null, segY: SEGM || TAFEL || FUS4 ? SEG.y : null, auf: TAFEL ? TF.auf : null, bunt: BUNT, scharf: SCHARF, lasur: +Q.get('lasur') || 1, W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, time: S.time, breath: S.breath, calm: S.calm, alpha: HEIM2 && HS.st ? HS.fig : 1, dpr, sp: SP, zoom: v.s / V.ref, rel: relV, act: actV, tip: S.tip, pulse: sl ? 0 : 1, nerve: lineK, tilt: tiltJ, tiltD, scroll: S.us, ring: 0, ptr: PTR, pose: thPose, nach: thNach };
+      const common = { klar: FUS4 ? easeIO(FSG.hz) : null, huelle: FUS4 ? FSG.hh : 0, markAus: KGLATT ? 1 : 0, hun: FUS4 ? FSG.hun : null, seg: SEGM || TAFEL || FUS4 ? SEG.f : null, segK: SEGM || TAFEL || FUS4 ? SEG.k : null, segY: SEGM || TAFEL || FUS4 ? SEG.y : null, auf: TAFEL ? TF.auf : null, bunt: BUNT, scharf: SCHARF, lasur: +Q.get('lasur') || 1, W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, time: S.time, breath: S.breath, calm: S.calm, alpha: (HEIM2 && HS.st ? HS.fig : 1) * (1 - glF), dpr, sp: SP, zoom: v.s / V.ref, rel: relV, act: actV, tip: S.tip, pulse: sl ? 0 : 1, nerve: lineK, tilt: tiltJ, tiltD, scroll: S.us, ring: 0, ptr: PTR, pose: thPose, nach: thNach };
       if (cur !== welCur) { welCur = cur; if (cur >= 0) welT0 = S.time + 0.35; }
       let lampe = null;
       if (HSTIL === 10 && HB) {

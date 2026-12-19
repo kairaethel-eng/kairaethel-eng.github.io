@@ -54,6 +54,19 @@ function* partsGen(M) {
     for (let i = 0; i < ev.length; i++) ev[i] = edgeOf(M, part, p.fromArray(part.pos, i * 3), q);
     for (let i = 0; i < n; i++) { col[i * 3] = zone; col[i * 3 + 1] = disc ? 1 : 0; col[i * 3 + 2] = ev[part.idx[i]]; }
     ng.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    // Für die glatte Wirbelsäule (Probe ?glatt=1): grobe Verdeckung je Ecke – zeigt die Fläche zur Mitte des Teils (Wirbelkanal, Fugen
+    // zwischen Bogen und Körper), liegt sie im Schatten (0 tief … 1 frei)
+    {
+      const Nv = ng.attributes.normal.array, ao = new Float32Array(n); let cx = 0, cy = 0, cz = 0;
+      for (let i = 0; i < n; i++) { cx += P[i * 3]; cy += P[i * 3 + 1]; cz += P[i * 3 + 2]; }
+      cx /= n; cy /= n; cz /= n;
+      for (let i = 0; i < n; i++) {
+        const dx = P[i * 3] - cx, dy = P[i * 3 + 1] - cy, dz = P[i * 3 + 2] - cz, l = Math.hypot(dx, dy, dz) || 1;
+        const t = Math.min(1, Math.max(0, ((Nv[i * 3] * dx + Nv[i * 3 + 1] * dy + Nv[i * 3 + 2] * dz) / l + 0.55) / 1.1));
+        ao[i] = t * t * (3 - 2 * t);
+      }
+      ng.setAttribute('ao', new THREE.BufferAttribute(ao, 1));
+    }
     out.push(ng);
     yield;
   }
@@ -89,9 +102,9 @@ export function* echtStippleGen(M) {
   const SC = 8.2 / M.Ltot, CY = M.Ltot / 2;
   const sp = { curve: M.curve, levels: M.out };
   let total = 0; parts.forEach((g) => (total += g.attributes.position.count));
-  const P = new Float32Array(total * 3), Nn = new Float32Array(total * 3), Cc = new Float32Array(total * 3);
+  const P = new Float32Array(total * 3), Nn = new Float32Array(total * 3), Cc = new Float32Array(total * 3), Ao = new Float32Array(total);
   let o = 0;
-  parts.forEach((g) => { P.set(g.attributes.position.array, o); Nn.set(g.attributes.normal.array, o); Cc.set(g.attributes.color.array, o); o += g.attributes.position.array.length; });
+  parts.forEach((g) => { P.set(g.attributes.position.array, o); Nn.set(g.attributes.normal.array, o); Cc.set(g.attributes.color.array, o); Ao.set(g.attributes.ao.array, o / 3); o += g.attributes.position.array.length; });
   const merged = new THREE.BufferGeometry();
   merged.setAttribute('position', new THREE.BufferAttribute(P, 3));
   merged.setAttribute('normal', new THREE.BufferAttribute(Nn, 3));
@@ -374,6 +387,8 @@ export function* echtStippleGen(M) {
   const coreGeo = new THREE.BufferGeometry();
   coreGeo.setAttribute('position', new THREE.BufferAttribute(core, 3));
   coreGeo.setAttribute('normal', new THREE.BufferAttribute(Nn, 3));
+  coreGeo.setAttribute('aAo', new THREE.BufferAttribute(Ao, 1));
+  coreGeo.setAttribute('aInfo', new THREE.BufferAttribute(Cc, 3)); // je Ecke: Abschnitt, Art (0 Knochen · 1 Bandscheibe), Kante – für die glatte Wirbelsäule (Probe ?glatt=1, main.js)
   yield;
   // ---- Ende der Kopie; Nerven: Rückenmark durch den gemessenen Kanal, Wurzeln durch die Zwischenwirbellöcher (anatomie.js) ----
   const toShape = (p) => [p.x * SC, (p.y - CY) * SC, p.z * SC];
