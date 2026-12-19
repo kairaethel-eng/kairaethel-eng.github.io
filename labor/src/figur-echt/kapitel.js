@@ -187,7 +187,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   // Probe Startbild 3 „Die Behandlung“ (?heim=3): t = Zeit des Ablaufs, k = Arm (0 unten … 1 oben), auf = Arm gehoben, bau = Auftritt des Therapeuten
   const TS = { st: null, haut: null, t: -1, fix: false, k: 0, auf: 0, bau: 0, sitz: 0, steh: 0, intro: 1, heim: 1, liege: 1, licht: 1, raum: 1, vor: false, hell: true, kurz: false, kp: 0, kz: 0, kfix: -1, hy: null, hSeg: 2, sk: 0, st2: 0, vl: 0, vlT: 0, frei: false }; // kp/kz: Hände am Kopf (Etappe 3; Stand und Ziel) · vl: Vorlauf vor der Fahrt ins Gehirn (Station + 1), vlT: sein Ende
   // Runde 2 (?heim=5, Kai 18.12.2026, Go per Karte 19.12.: „Alles wie empfohlen“): die Behandlung läuft in Takten (BT). Ein Takt ist ein Bild der Szene
-  // (m: 0 Startbild im Sitzen · 1 Rückenlage, Griff am Hinterkopf) oder eine Station der Fahrt (st = Index in TP_ST). Zwischen zwei Bildern der Szene
+  // (m: 0 Startbild im Sitzen · 1 Rückenlage, Griff am Hinterkopf · 2 Bauchlage, Hände auf der Wirbelsäule) oder eine Station der Fahrt (st = Index in TP_ST). Zwischen zwei Bildern der Szene
   // löst sich alles in feinen Staub und sammelt sich neu (w: 0 … 1, Wechsel bei W_UM); zwischen Szene und Station blendet die Zeichenfläche (bl, op).
   // d = so lange steht ein Takt, bevor es von selbst weitergeht (Sekunden) · g = Hände unter dem Kopf (0 … 1) · hero = Starttext (1 … 0)
   const SZ = { m: 0, zm: 0, w: 1, g: 0, bl: null, op: 1, zk: 0, hero: 1, i: 0, tt: 0, rueck: false, opS: '' }, W_UM = 0.42, W_DAUER = 1.3;
@@ -201,7 +201,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   if (TIPP) { // Stationen: g = Gruppe in der Leiste, u = Ort auf der Strecke von Weg M
     TP_ST = [{ g: 0, u: 0 }, ...STATIONS.map((_, i) => ({ g: 1, k: i, u: (ARR[i] + LEAVE[i]) / 2 })), { g: 2, u: FUS_UA }, { g: 3, u: (KEYS[9][0] + KEYS[10][0]) / 2 + 0.05 }, { g: 4, u: U_END }]; // Nerven: zwischen den Blicken R1 und R2 – das Mark groß im Profil, die Bahnen wachsen heraus
     TP_SP = TP_ST.findIndex((z) => z.g === 2); root.classList.add('kf-tipp'); root.style.setProperty('--len', '1');
-    if (HEIM5) BT = [{ m: 0 }, { m: 1, g: 1, d: 2.3 }, ...TP_ST.slice(1).map((z, i) => ({ st: i + 1 }))];
+    if (HEIM5) { BT = [{ m: 0 }, { m: 1, g: 1, d: 2.3 }, ...TP_ST.slice(1).map((z, i) => ({ st: i + 1 }))]; BT.splice(BT.findIndex((b) => b.st === TP_SP), 0, { m: 2, g: 2, d: 0.9 }); }
   }
   const AREALE = [ // Name, Blickrichtung (Drehung um die Hochachse), Mitte im Gehirn (−1…1: rechts, oben, vorn), Radius (Anteil der Breite)
     ['Hören · Schläfenlappen', -1.15, [0.8, -0.32, 0.22], 0.34, 2, 1], ['Denken · Stirnlappen', -0.3, [0.3, 0.3, 0.8], 0.38, 0, 1], // dazu: Hirnlappen (Kennung in figur.js) und Seite
@@ -368,6 +368,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
         const blickL = (zm, ym, breit, hoch) => ({ fx: sw * zm, fy: ym - cw * zm * LAGE.td, s: Math.min(bw / breit, (unten - oben) / hoch), ax: W / 2, ay: (oben + unten) / 2, yaw: LAGE.dreh });
         V.LR = desk ? blickL(-268, -40, 690, 360) : blickL(-386, -40, 410, 360);
         V.LRn = blickL(-410, 4, 170, 150);
+        V.LB = desk ? blickL(-232, -6, 700, 440) : blickL(-316, -6, 430, 440); V.LBn = blickL(-322, 44, 200, 180); // Bauchlage: er steht – das Bild ist höher
       }
     } else if (HEIM) { // Startbild: die Figur steht im Haus – Dach und Knopf brauchen Platz, das Haus legt sich um die Figur (nur der Blick A; Schlussbild und Fahrt bleiben)
       const knopf = desk ? 66 : 54, h1 = $('h1', heroEl), sub = $('.kf-sub', heroEl);
@@ -763,7 +764,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     SZ.rueck = i < SZ.i; SZ.i = i; SZ.tt = 0; dirty = true; // rückwärts erreicht bleibt ein Bild stehen, bis man weitertippt
     if (bSz && aSz) { SZ.zm = b.m; if (st) { SZ.m = b.m; SZ.w = 1; SZ.g = 1; } else if (SZ.w >= 1) SZ.w = 0; }
     else if (bSz && b.m === 0) { SZ.m = SZ.zm = 0; SZ.w = 1; tpGo(0, sofort); }
-    else if (bSz) szBlende(() => { tpGo(0, true); SZ.m = SZ.zm = b.m; SZ.w = 1; SZ.g = 1; }, st);
+    else if (bSz) { const rueck = SZ.rueck; szBlende(() => { tpGo(0, true); SZ.m = SZ.zm = b.m; SZ.w = 1; SZ.g = rueck || st ? 1 : 0; }, st); }
     else if (aSz && SZ.m > 0) szBlende(() => tpGo(b.st, true), st, true);
     else tpGo(b.st, sofort);
     tpMark();
@@ -897,7 +898,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
         SZ.op = B.um ? smooth(0.44, 1, B.t) : 1 - smooth(0, 0.42, B.t); SZ.zk = B.zoom && !B.um ? clamp(B.t / 0.44) : 0; if (B.t >= 1) { SZ.bl = null; SZ.op = 1; SZ.zk = 0; } dirty = true; }
       if (SZ.w < 1) { const w0 = SZ.w; SZ.w = sl ? 1 : Math.min(1, SZ.w + dt / W_DAUER); if (w0 < W_UM && SZ.w >= W_UM) { SZ.m = SZ.zm; SZ.g = 0; } if (SZ.w >= 1) SZ.m = SZ.zm; dirty = true; }
       else if (SZ.m !== SZ.zm) { if (sl) SZ.m = SZ.zm; else SZ.w = 0; }
-      if (SZ.m === 1) { const z = sl ? 1 : SZ.w > 0.8 ? 1 : 0; if (SZ.g !== z) { SZ.g = sl ? z : clamp(SZ.g + Math.sign(z - SZ.g) * dt / 1.0); dirty = true; } }
+      if (SZ.m > 0) { const z = sl ? 1 : SZ.w > 0.8 && SZ.op > 0.6 ? 1 : 0; if (SZ.g !== z) { SZ.g = sl ? z : clamp(SZ.g + Math.sign(z - SZ.g) * dt / (SZ.m === 2 ? 2.6 : 1.0)); dirty = true; } }
       const b = BT[SZ.i];
       if (b && b.d && !SZ.rueck && !sl && !paused && !SZ.bl && SZ.w >= 1 && SZ.m === b.m) { SZ.tt += dt; if (SZ.tt >= b.d && SZ.g >= 1) btGo(SZ.i + 1); }
       SZ.hero = sl ? (SZ.i === 0 ? 1 : 0) : clamp(SZ.hero + (SZ.i === 0 && SZ.m === 0 ? dt / 0.5 : -dt / 0.3));
@@ -940,7 +941,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     let v = P.view;
     // Runde 2: im Liegen schaut der Blick von der Seite und leicht von oben (tiltD entlang der Tiefe des gedrehten Blicks, statt TILT)
     const lgM = HEIM5 && TS.st && V.LR && u < 0.3 ? (SZ.w < W_UM ? SZ.m : SZ.zm) : 0, liegt = lgM > 0;
-    if (liegt) { v = SZ.zk > 0 ? mixView(V.LR, V.LRn, 0.6 * SZ.zk * SZ.zk) : V.LR; S.view = v; }
+    if (liegt) { const VL = lgM === 2 ? V.LB : V.LR; v = SZ.zk > 0 ? mixView(VL, lgM === 2 ? V.LBn : V.LRn, 0.6 * SZ.zk * SZ.zk) : VL; S.view = v; }
     const tiltJ = liegt ? 0 : TILT, tiltD = liegt ? LAGE.td : 0;
     let tfDrin = false, tfLauf = false;
     if (TAFEL) {
@@ -1255,7 +1256,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     const full = S.tip >= SOLE - 0.3;
     tips.forEach((g, k) => {
       const p = tipPts[k];
-      if (!p || full || (HIRN && u > 0.25) || (HEIM4 && TS.st && !paused && TS.t < 2.7)) { g.setAttribute('visibility', 'hidden'); return; } // Etappe 2: der Punkt am Scheitel wartet, bis sie sitzt
+      if (!p || full || (HIRN && u > 0.25) || (HEIM4 && TS.st && !paused && TS.t < 2.7) || liegt || (HEIM5 && SZ.w < 1)) { g.setAttribute('visibility', 'hidden'); return; } // Etappe 2: der Punkt am Scheitel wartet, bis sie sitzt
       const [x, y] = toS(p[0], p[1]);
       g.setAttribute('visibility', 'visible'); g.setAttribute('transform', `translate(${fmt(x)} ${fmt(y)})`);
     });
@@ -1331,7 +1332,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     cloud: () => (st ? { pts, sp: SP, tilt: TILT } : null), // für Form 0 der Hauptbühne (Puls): dieselben Punkte, derselbe Abstand
     pointer: () => PT, // Zeiger (Bildpunkte der Bühne, Stärke k) – Puls führt damit seine eigenen Bühnen
     thKopf: (k) => { TS.kfix = k; dirty = true; }, // nur zum Prüfen: Hände am Kopf festhalten (0 … 1; < 0 = läuft wieder)
-    takt: (i, sofort) => { if (HEIM5) btGo(i, sofort); }, szene: () => (HEIM5 ? { i: SZ.i, m: SZ.m, zm: SZ.zm, w: +SZ.w.toFixed(2), g: +SZ.g.toFixed(2), op: +SZ.op.toFixed(2), n: BT.length } : null), // Runde 2: Takt anfahren · Zustand der Szenen
+    takt: (i, sofort, halt) => { if (HEIM5) { btGo(i, sofort); if (halt) SZ.rueck = true; } }, szene: () => (HEIM5 ? { i: SZ.i, m: SZ.m, zm: SZ.zm, w: +SZ.w.toFixed(2), g: +SZ.g.toFixed(2), op: +SZ.op.toFixed(2), n: BT.length } : null), // Runde 2: Takt anfahren (halt: bleibt stehen) · Zustand der Szenen
     thZeit: (t) => { TS.t = Math.max(0, t); TS.fix = t >= 0; dirty = true; }, // nur zum Prüfen: Zeit des Startbilds 3 festhalten (t < 0 = läuft weiter)
     hausZeit: (t) => { HS.t = Math.max(0, t); HS.fix = t >= 0; dirty = true; }, // nur zum Prüfen: Zeit des Startbilds 2 festhalten (t < 0 = läuft weiter)
     state: () => ({ th: HEIM3 ? { t: +TS.t.toFixed(2), k: +TS.k.toFixed(2), auf: +TS.auf.toFixed(2), bau: +TS.bau.toFixed(2), n: TS.st ? TS.st.count : 0, hy: TS.hy == null ? null : +TS.hy.toFixed(1), hh: +FSG.hh.toFixed(2), sk: +TS.sk.toFixed(2) } : null, haus: HEIM2 ? { t: +HS.t.toFixed(2), an: +HS.an.toFixed(2), ziel: HS.ziel, n: HS.st ? HS.st.count : 0 } : null, stil: mode, mix: +mixK.toFixed(2), kino: +kinoK.toFixed(2), echt, buildMs, sp: +SP.toFixed(2), ptr: +PT.k.toFixed(2), u: +S.u.toFixed(3), us: +S.us.toFixed(3), tip: +S.tip.toFixed(1), cur: S.cur, idle: +S.idle.toFixed(1), act: S.act.map((x) => +x.toFixed(2)), auto: S.auto.map((x) => +x.toFixed(2)), sol: S.sol.map((x) => +x.toFixed(2)), rest: S.rest.map((x) => +x.toFixed(2)), done: S.done.slice(), gl: !!st, n: pts.count, still: still(), handK: +hk.toFixed(2), txt: +S.txt.toFixed(2), satz: SATZ.n, view: S.view && { s: +S.view.s.toFixed(2), ax: Math.round(S.view.ax), ay: Math.round(S.view.ay) } }),
