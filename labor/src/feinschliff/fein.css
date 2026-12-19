@@ -237,3 +237,34 @@ html.tipp .kf-tipp>#achse .axis-sticky{position:relative;top:auto;height:100%}
   .kf-story .tb-wei:not(.is-halt) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 @media print{.sy-zone,.sy-hin,.sy-lp{display:none}}
+/* ---------- Bedienung „Sie führen die Hand“ (Kais Wahl per Karte, 19.12.2026; nur ?heim=5&glatt=1, ?hand=0 = Story) ----------
+   Keine Pfeile, kein Ablauf von selbst: an Stellen des Körpers sitzen Leuchtpunkte (.sy-lp, kapitel.js setzt den Ort je Bild). Antippen führt
+   weiter, höchstens einer pulsiert als Vorschlag (.is-puls). Wischen zur Seite blättert. Die Leiste zeigt nur noch, wo man ist: ein Punkt für
+   das Startbild, ein Strich je Bild – alle antippbar. */
+.kf-fuehr .tb-zur,.kf-fuehr .tb-wei,.kf-fuehr .sy-zone{display:none}
+.kf-fuehr .kf-tb{gap:0}
+.kf-fuehr .tb-st{align-items:center;gap:.1875rem}
+.kf-fuehr.kf-story .tb-st button{flex:1;height:2rem;padding:0;display:flex;align-items:center}
+.kf-fuehr.kf-story .tb-st .tb-heim{flex:none;width:1.75rem;justify-content:flex-start}
+.tb-heim b{display:block;width:.5rem;height:.5rem;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(237,232,220,.5);transition:box-shadow .3s var(--ease)}
+.kf-heim0 .tb-heim b{box-shadow:inset 0 0 0 .25rem var(--txt)}
+.kf-fuehr .tb-st .war i{background:rgba(237,232,220,.4)}
+.kf-fuehr .tb-st .on i::after{background:var(--amber)}
+@media (hover:hover){.tb-heim:hover b{box-shadow:inset 0 0 0 1.5px var(--txt)}.kf-fuehr .sy-lp:hover i{box-shadow:0 0 0 .1875rem rgba(10,22,27,.78),0 0 0 .3125rem var(--amber),0 0 .875rem .125rem rgba(10,22,27,.5)}}
+.kf-fuehr>.sy-lp{z-index:7}
+.kf-fuehr .sy-lp.on{display:grid;animation:syIn .5s var(--ease) both}
+@keyframes syIn{from{opacity:0}}
+.kf-fuehr .sy-lp i{position:relative;width:.5rem;height:.5rem;box-shadow:0 0 0 .1875rem rgba(10,22,27,.78),0 0 0 .25rem rgba(224,154,53,.85),0 0 .875rem .125rem rgba(10,22,27,.5)}
+.kf-fuehr .sy-lp.is-puls i{width:.5625rem;height:.5625rem}
+.kf-fuehr .sy-lp.is-puls i::after{content:"";position:absolute;inset:-.25rem;border-radius:50%;box-shadow:0 0 0 1.5px rgba(224,154,53,.9);animation:syRing 2.8s cubic-bezier(.2,.6,.3,1) infinite}
+@keyframes syRing{0%{transform:scale(.7);opacity:.9}70%,100%{transform:scale(2.5);opacity:0}}
+.kf-fuehr .sy-lp.is-zeig span{opacity:1;pointer-events:auto}
+.kf-fuehr .sy-lp.li span{left:auto;right:100%;translate:-.125rem -50%}
+.kf-fuehr .sy-lp.un span{top:100%;translate:-.75rem -.25rem}
+.kf-fuehr .sy-lp.ub span{left:50%;right:auto;top:100%;translate:-.75rem -.125rem}
+.kf-fuehr .hm-los{cursor:default;padding:0 .75rem}
+.kf-fuehr .hm-los span{text-decoration:none}
+.kf-still .sy-lp.is-puls i::after,html.paused .sy-lp.is-puls i::after{animation:none;opacity:0}
+.kf-still.kf-fuehr .sy-lp.on,html.paused .kf-fuehr .sy-lp.on{animation:none}
+@media (prefers-reduced-motion:reduce){.kf-fuehr .sy-lp.on{animation:none}.sy-lp.is-puls i::after{animation:none;opacity:0}}
+@media print{.kf-fuehr .sy-lp.on{display:none}}

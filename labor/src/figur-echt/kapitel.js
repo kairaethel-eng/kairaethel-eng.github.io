@@ -38,7 +38,8 @@ import { echtPoints } from './figur.js';
 import { createStage, glContextTiefe } from './gl.js';
 import { startWahl } from './daten.js';
 import { hausStage, HAUS_MASS, HAUS_LAMPE } from './haus.js';
-import { handPosen, schlussPosen, lagePosen, LAGE, therapeutStage, TH_MASS, SITZ, SITZ_MASS, posen } from './therapeut.js';
+import { handPosen, schlussPosen, lagePosen, LAGE, therapeutStage, TH_MASS, SITZ, SITZ_MASS, posen, rueckenZ } from './therapeut.js';
+import { GEL, stellePunkt } from './pose.js';
 import { hirnGlattStage } from './hirnglatt.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -192,6 +193,10 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   // löst sich alles in feinen Staub und sammelt sich neu (w: 0 … 1, Wechsel bei W_UM); zwischen Szene und Station blendet die Zeichenfläche (bl, op).
   // d = so lange steht ein Takt, bevor es von selbst weitergeht (Sekunden) · g = Hände unter dem Kopf (0 … 1) · hero = Starttext (1 … 0)
   const KGLATT = Q.get('glatt') === '1' && /^5$/.test(Q.get('heim') || '');
+  // Bedienung „Sie führen die Hand“ (Kais Wahl per Karte, 19.12.2026): Leuchtpunkte am Körper statt Pfeilen und Automatik – in der glatten Probe,
+  // ?hand=0 = Story wie in Runde 2. HDG: Geste am Startbild (art, Zeit t, Hände am Kopf / am Rücken), besuchte Themen, Knöpfe der Punkte
+  const HAND = KGLATT && Q.get('hand') !== '0';
+  const HDG = { art: '', ziel: 0, t: 0, kopf: 0, rueck: 0, fest: false, war: new Set(), el: [], vor: 0, ak: '', anker: [0, 0] };
   const SZ = { m: 0, zm: 0, w: 1, g: 0, bl: null, op: 1, zk: 0, hero: 1, i: 0, tt: 0, s: 0, rueck: false, opS: '', emO: '', endAn: false, auto: true, halt: false, fS: '', tipp: false }, W_UM = 0.42, W_DAUER = KGLATT ? 1.05 : 1.3; // Probe „glatt“: der Wechsel über Staub ist kürzer (Kai 19.12.: zu viele Partikel)
   let BT = [];
   const HS = { st: null, t: -1, an: 0, ziel: 1, par: 0, lx: -1, ly: -1, knopf: null, vor: false, hell: null, raum: 1, fig: 1 };
@@ -755,14 +760,19 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   });
   // Probe ?tipp=1: Leiste mit „Zurück“, fünf Abschnitten und „Weiter“ – die einzige Steuerung der Fahrt
   const TP_NAMEN = ['Figur', 'Gehirn', 'Wirbelsäule', 'Nerven', 'Leitsatz'];
+  const btName = (i) => { const b = BT[i], z = b.st !== undefined ? TP_ST[b.st] : null; return i === 0 ? 'Startbild' : b.m === 1 ? 'Rückenlage' : b.m === 2 ? 'Bauchlage' : b.m === 3 ? 'Leitsatz' : z.g === 1 ? `Gehirn · ${z.k + 1} von ${STATIONS.length}` : TP_NAMEN[z.g]; };
   let tpJetzt = null, tpSeg = [], tpZur = null, tpWei = null;
   function tpMark() {
     if (!tpJetzt) return; const Z = TP_ST[TP.st], letzt = TP.st === TP_ST.length - 1;
     if (HEIM) root.classList.toggle('kf-heim0', TP.st === 0 && (!HEIM5 || SZ.i === 0)); // Startbild: die Leiste erscheint erst mit der Fahrt
     if (HEIM5) { // Story: ein Strich je Takt (der laufende füllt sich über die Zeit, update), Name des Takts, Tippflächen
-      const b = BT[SZ.i], letzt = SZ.i === BT.length - 1, z = b.st !== undefined ? TP_ST[b.st] : null;
-      tpJetzt.textContent = SZ.i === 0 ? '' : b.m === 1 ? 'Rückenlage' : b.m === 2 ? 'Bauchlage' : b.m === 3 ? 'Leitsatz' : z.g === 1 ? `Gehirn · ${z.k + 1} von ${STATIONS.length}` : TP_NAMEN[z.g];
-      tpSeg.forEach((e, k) => { if (k !== SZ.i - 1) e.style.setProperty('--f', k < SZ.i - 1 ? '1' : '0'); e.classList.toggle('on', k === SZ.i - 1); }); SZ.fS = '';
+      const b = BT[SZ.i], letzt = SZ.i === BT.length - 1;
+      tpJetzt.textContent = SZ.i === 0 ? '' : btName(SZ.i);
+      tpSeg.forEach((e, k) => { if (k !== SZ.i - 1) e.style.setProperty('--f', !HAND && k < SZ.i - 1 ? '1' : '0'); e.classList.toggle('on', k === SZ.i - 1); }); SZ.fS = '';
+      if (HAND) { // freie Reihenfolge: nur der Strich des laufenden Bilds ist hell, besuchte Bilder sind einen Hauch heller als die übrigen
+        tpSeg.forEach((e, k) => { e.classList.toggle('war', HDG.war.has(k + 1)); if (k === SZ.i - 1) e.setAttribute('aria-current', 'step'); else e.removeAttribute('aria-current'); });
+        root.classList.toggle('sy-hin-an', b.st !== undefined && b.st !== TP_SP && !SZ.tipp); return;
+      }
       tpZur.disabled = SZ.i === 0; tpWei.classList.remove('is-start'); tpWei.classList.toggle('is-ende', letzt); tpWei.classList.toggle('is-halt', !b.d && SZ.i > 0); tpWei.setAttribute('aria-label', letzt ? 'Weiter zum nächsten Kapitel' : 'Weiter');
       root.classList.toggle('sy-frei', SZ.i > 0 && b.st !== TP_SP); root.classList.toggle('sy-hin-an', SZ.i === 1 && !SZ.tipp); // Tippflächen: nicht am Startbild (dort stehen Knöpfe) und nicht über der Wirbelsäule zum Antippen
       return;
@@ -794,15 +804,21 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   }
   // Runde 2: zum Takt i. Szene → Szene: Staub · Szene → Station: Blick fährt nah heran, Blende · Station → Szene: Blende · sonst die Fahrt wie bisher
   const SY_LP = [];
+  let handGeh = () => {};
   function szBlende(fn, st, zoom) { if (st) { fn(); SZ.op = 1; return; } SZ.bl = { t: 0, fn, zoom: !!zoom, um: false }; }
   function btGo(i, sofort = false) {
     i = clamp(i, 0, BT.length - 1); if (SZ.bl || (i === SZ.i && !sofort)) return;
     const a = BT[SZ.i], b = BT[i], st = sofort || still(), aSz = a.m !== undefined, bSz = b.m !== undefined;
-    const rueck0 = i < SZ.i; SZ.rueck = false; SZ.i = i; SZ.tt = 0; dirty = true; // Story: auch rückwärts erreicht läuft ein Takt wieder von selbst weiter (SZ.rueck hält nur für Prüfungen an)
+    // Story: auch rückwärts erreicht läuft ein Takt wieder von selbst weiter (SZ.rueck hält nur für Prüfungen an).
+    // „Sie führen die Hand“: rückwärts erreicht wartet ein Bild auf den Besucher; Sprünge über mehrere Bilder gehen über eine Blende statt über die Fahrt
+    const rueck0 = i < SZ.i, weit = HAND && (Math.abs(i - SZ.i) > 1 || (aSz && SZ.m === 0 && SZ.i === 0));
+    SZ.rueck = HAND && rueck0; SZ.i = i; SZ.tt = 0; dirty = true;
+    if (HAND) { HDG.war.add(i); HDG.art = ''; }
     if (bSz && aSz) { SZ.zm = b.m; if (st) { SZ.m = b.m; SZ.w = 1; SZ.g = 1; } else if (SZ.w >= 1) SZ.w = 0; }
-    else if (bSz && b.m === 0) { SZ.m = SZ.zm = 0; SZ.w = 1; tpGo(0, sofort); }
+    else if (bSz && b.m === 0) { if (weit) szBlende(() => { tpGo(0, true); SZ.m = SZ.zm = 0; SZ.w = 1; }, st); else { SZ.m = SZ.zm = 0; SZ.w = 1; tpGo(0, sofort); } }
     else if (bSz) { const rueck = rueck0; szBlende(() => { tpGo(0, true); SZ.m = SZ.zm = b.m; SZ.w = 1; SZ.g = rueck || st ? 1 : 0; SZ.s = st ? 99 : 0; if (b.m === 3) emMessen(); }, st); }
-    else if (aSz && SZ.m > 0) szBlende(() => tpGo(b.st, true), st, true);
+    else if (aSz && SZ.m > 0) szBlende(() => tpGo(b.st, true), st, !weit);
+    else if (weit) szBlende(() => tpGo(b.st, true), st);
     else tpGo(b.st, sofort);
     tpMark();
   }
@@ -813,10 +829,30 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
       // links = zurück, gedrückt halten = Pause; Striche füllen sich je Takt. Die Knöpfe der Leiste bleiben als sichtbarer, bedienbarer Weg (auch für Tastatur).
       root.classList.add('kf-story'); bar.setAttribute('aria-label', 'Die Behandlung, Schritt für Schritt');
       const ic = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-      bar.innerHTML = `<button type="button" class="tb-zur" aria-label="Zurück">${pfeil('M14.5 6l-6 6 6 6')}</button><div class="tb-mitte"><p class="tb-jetzt" aria-live="polite"></p><div class="tb-st" aria-hidden="true">${BT.slice(1).map(() => '<span><i></i></span>').join('')}</div></div><button type="button" class="tb-auto" aria-pressed="false" aria-label="Ablauf anhalten" title="Ablauf anhalten">${ic('M9 6v12M15 6v12')}${ic('M9 6l9 6-9 6z')}</button><button type="button" class="tb-wei"><span>Weiter</span>${pfeil('M9.5 6l6 6-6 6')}</button>`;
+      // „Sie führen die Hand“: die Leiste zeigt nur, wo man ist – ein Punkt für das Startbild, ein Strich je Bild, alle antippbar; keine Pfeile, kein Ablauf-Schalter
+      if (HAND) { root.classList.add('kf-fuehr'); bar.innerHTML = `<div class="tb-mitte"><p class="tb-jetzt" aria-live="polite"></p><div class="tb-st" role="group" aria-label="Bild wählen"><button type="button" class="tb-heim" aria-label="Zurück zum Startbild" title="Startbild"><b></b></button>${BT.slice(1).map((_, k) => `<button type="button" class="tb-b" aria-label="${btName(k + 1)}" title="${btName(k + 1)}"><i></i></button>`).join('')}</div></div><button type="button" class="tb-zur" hidden></button><button type="button" class="tb-wei" hidden></button>`; }
+      else bar.innerHTML = `<button type="button" class="tb-zur" aria-label="Zurück">${pfeil('M14.5 6l-6 6 6 6')}</button><div class="tb-mitte"><p class="tb-jetzt" aria-live="polite"></p><div class="tb-st" aria-hidden="true">${BT.slice(1).map(() => '<span><i></i></span>').join('')}</div></div><button type="button" class="tb-auto" aria-pressed="false" aria-label="Ablauf anhalten" title="Ablauf anhalten">${ic('M9 6v12M15 6v12')}${ic('M9 6l9 6-9 6z')}</button><button type="button" class="tb-wei"><span>Weiter</span>${pfeil('M9.5 6l6 6-6 6')}</button>`;
       root.appendChild(bar);
-      tpJetzt = bar.querySelector('.tb-jetzt'); tpSeg = [...bar.querySelectorAll('.tb-st span')]; tpZur = bar.querySelector('.tb-zur'); tpWei = bar.querySelector('.tb-wei');
-      const weiter = () => (SZ.i === BT.length - 1 ? scrollTo(trackTop() + root.offsetHeight, !still()) : btGo(SZ.i + 1)), zurueck = () => btGo(SZ.i - 1);
+      tpJetzt = bar.querySelector('.tb-jetzt'); tpSeg = [...bar.querySelectorAll(HAND ? '.tb-st .tb-b' : '.tb-st span')]; tpZur = bar.querySelector('.tb-zur'); tpWei = bar.querySelector('.tb-wei');
+      const kennt = () => { if (SZ.tipp || (HAND && SZ.i < 2)) return; SZ.tipp = true; root.classList.add('sy-kennt'); root.classList.remove('sy-hin-an'); try { sessionStorage.setItem(HAND ? 'hop-hand' : 'hop-story', '1'); } catch (e) { /* ohne Speicher erscheint der Hinweis wieder */ } };
+      // Geste am Startbild: die Hand des Therapeuten geht an die getippte Stelle (Kopf, Rücken), dann wechselt das Bild. Arm und Herz: er hält den Arm schon bzw. lässt los (Schlussbild)
+      handGeh = (ziel, art) => { PT.want = 0; kennt(); if (SZ.bl || HDG.art) return;
+        if (SZ.i === 0 && SZ.m === 0 && SZ.w >= 1 && !still() && TS.st && (art === 'kopf' || art === 'rueck')) { HDG.art = art; HDG.ziel = ziel; HDG.t = 0; HDG.fest = false; dirty = true; return; }
+        btGo(ziel); };
+      const weiter = () => (SZ.i === BT.length - 1 ? (HAND ? null : scrollTo(trackTop() + root.offsetHeight, !still())) : HAND && SZ.i === 0 ? handGeh(1, 'kopf') : btGo(SZ.i + 1)), zurueck = () => btGo(SZ.i - 1);
+      if (HAND) {
+        bar.querySelector('.tb-heim').addEventListener('click', () => { PT.want = 0; btGo(0); });
+        tpSeg.forEach((e, k) => e.addEventListener('click', () => { PT.want = 0; kennt(); if (SZ.i === 0 && k === 0) handGeh(1, 'kopf'); else btGo(k + 1); }));
+        // Wischen zur Seite blättert der Reihe nach (nach links = weiter). Senkrecht scrollt die Seite wie immer; am Regler der Wirbelsäule und in der Leiste gilt es nicht
+        let w0 = null;
+        root.addEventListener('touchstart', (e) => { const t = e.touches; w0 = t.length === 1 && TP.out < 0.4 && !e.target.closest('#scanRail,.kf-tb,input,textarea,select') ? { x: t[0].clientX, y: t[0].clientY, t: performance.now() } : null; }, { passive: true });
+        root.addEventListener('touchend', (e) => { if (!w0) return; const c = e.changedTouches[0], dx = c.clientX - w0.x, dy = c.clientY - w0.y, ok = performance.now() - w0.t < 700 && Math.abs(dx) > 48 && Math.abs(dx) > 1.6 * Math.abs(dy); w0 = null; if (!ok) return; kennt(); if (dx < 0) weiter(); else zurueck(); }, { passive: true });
+        root.addEventListener('touchcancel', () => { w0 = null; }, { passive: true });
+        // Leuchtpunkte: vier Knöpfe, die je Bild an ihre Stelle am Körper wandern (update); höchstens einer pulsiert als Vorschlag.
+        // Sie liegen im Kapitel selbst (nicht in der Bühne), damit sie auch über der Wirbelsäule zum Antippen (#achse) bedienbar sind
+        for (let k = 0; k < 4; k++) { const e = document.createElement('button'); e.type = 'button'; e.className = 'sy-lp'; e.innerHTML = '<i></i><span></span>';
+          const L = { k: e, sp: e.lastChild, s: '', n: '', ziel: 0, art: '', puls: false, zeig: false, li: false, un: false, ub: false, b: 0 }; e.addEventListener('click', () => handGeh(L.ziel, L.art)); root.appendChild(e); HDG.el.push(L); }
+      } else {
       tpZur.addEventListener('click', zurueck); tpWei.addEventListener('click', weiter);
       const au = bar.querySelector('.tb-auto');
       au.addEventListener('click', () => { SZ.auto = !SZ.auto; au.setAttribute('aria-pressed', String(!SZ.auto)); const l = SZ.auto ? 'Ablauf anhalten' : 'Ablauf fortsetzen'; au.setAttribute('aria-label', l); au.title = l; });
@@ -827,20 +863,22 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
         const z = document.createElement('button'); z.type = 'button'; z.className = 'sy-zone ' + c; z.tabIndex = -1; z.setAttribute('aria-hidden', 'true');
         z.addEventListener('pointerdown', () => { gehalten = false; clearTimeout(hT); hT = setTimeout(() => { gehalten = true; SZ.halt = true; root.classList.add('sy-halt'); }, 280); });
         ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => z.addEventListener(t, los));
-        z.addEventListener('click', () => { PT.want = 0; if (gehalten) { gehalten = false; return; } if (!SZ.tipp) { SZ.tipp = true; root.classList.add('sy-kennt'); try { sessionStorage.setItem('hop-story', '1'); } catch (e) { /* ohne Speicher erscheint der Hinweis wieder */ } } fn(); });
+        z.addEventListener('click', () => { PT.want = 0; if (gehalten) { gehalten = false; return; } kennt(); fn(); });
         z.addEventListener('contextmenu', (e) => e.preventDefault());
         stage.appendChild(z);
       });
-      try { if (sessionStorage.getItem('hop-story') === '1') { SZ.tipp = true; root.classList.add('sy-kennt'); } } catch (e) { /* ohne Speicher */ }
-      const hin = document.createElement('p'); hin.className = 'sy-hin'; hin.setAttribute('aria-hidden', 'true'); hin.textContent = finePointer ? 'Klicken Sie rechts für weiter, links für zurück. Gedrückt halten pausiert.' : 'Tippen Sie rechts für weiter, links für zurück. Halten pausiert.';
+      }
+      try { if (sessionStorage.getItem(HAND ? 'hop-hand' : 'hop-story') === '1') { SZ.tipp = true; root.classList.add('sy-kennt'); } } catch (e) { /* ohne Speicher */ }
+      const hin = document.createElement('p'); hin.className = 'sy-hin'; hin.setAttribute('aria-hidden', 'true');
+      hin.textContent = HAND ? (finePointer ? 'Klicken Sie den Leuchtpunkt an oder nutzen Sie die Pfeiltasten.' : 'Tippen Sie den Leuchtpunkt an oder wischen Sie zur Seite.') : finePointer ? 'Klicken Sie rechts für weiter, links für zurück. Gedrückt halten pausiert.' : 'Tippen Sie rechts für weiter, links für zurück. Halten pausiert.';
       stage.appendChild(hin);
       addEventListener('keydown', (e) => { // Pfeiltasten, solange die Bühne im Bild ist und nichts anderes die Tasten braucht
-        if ((e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || e.altKey || e.ctrlKey || e.metaKey || SZ.i === 0 || TP.out > 0.4) return;
-        const a = document.activeElement; if (a && a !== document.body && !bar.contains(a) && !a.classList.contains('sy-zone')) return;
-        e.preventDefault(); if (e.key === 'ArrowRight') weiter(); else zurueck();
+        if ((e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || e.altKey || e.ctrlKey || e.metaKey || (SZ.i === 0 && !(HAND && e.key === 'ArrowRight')) || TP.out > 0.4) return;
+        const a = document.activeElement; if (a && a !== document.body && !bar.contains(a) && !a.classList.contains('sy-zone') && !a.classList.contains('sy-lp')) return;
+        e.preventDefault(); kennt(); if (e.key === 'ArrowRight') weiter(); else zurueck();
       });
       // „Der Körper ist das Menü“ (zweite Idee, als Einstieg am PC): drei ruhige Leuchtpunkte an der sitzenden Figur führen direkt zu Gehirn, Wirbelsäule, Leitsatz
-      [['Gehirn', 1, [2, 187, 14]], ['Wirbelsäule', BT.findIndex((q) => q.m === 2), [0, 58, 27]], ['Leitsatz', BT.length - 1, [-11, 126, 24]]].forEach(([n, ziel, p]) => {
+      if (!HAND) [['Gehirn', 1, [2, 187, 14]], ['Wirbelsäule', BT.findIndex((q) => q.m === 2), [0, 58, 27]], ['Leitsatz', BT.length - 1, [-11, 126, 24]]].forEach(([n, ziel, p]) => {
         const k = document.createElement('button'); k.type = 'button'; k.className = 'sy-lp'; k.setAttribute('aria-label', `Direkt zu: ${n}`); k.innerHTML = `<i></i><span>${n}</span>`;
         k.addEventListener('click', () => { PT.want = 0; btGo(ziel); }); stage.appendChild(k); SY_LP.push({ k, p, s: '' });
       });
@@ -917,8 +955,9 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     }
     const b = document.createElement('button'); b.type = 'button'; b.className = 'hm-los';
     b.innerHTML = '<span>Einmal durch den Körper</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>';
+    if (HAND) { b.innerHTML = `<span>${finePointer ? 'Klicken' : 'Tippen'} Sie an, was Sie interessiert</span>`; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); } // nur Hinweis: die Leuchtpunkte selbst sind die Knöpfe
     // Die Maus ruht nach dem Klick über der Figur: die Lupe blendet aus, bis sich die Maus wieder bewegt (sonst steht sie am Gehirn als heller Fleck)
-    b.addEventListener('click', () => { PT.want = 0; if (HEIM5) btGo(1); else tpGo(1); }); stage.appendChild(b); HM.los = b;
+    b.addEventListener('click', () => { PT.want = 0; if (HAND) handGeh(1, 'kopf'); else if (HEIM5) btGo(1); else tpGo(1); }); stage.appendChild(b); HM.los = b;
     if (HM.svg) setTimeout(() => { HM.svg.classList.add('is-on'); HM.an = true; }, still() ? 0 : 700);
     if (HEIM2) { // die Lampe lässt sich antippen: Licht aus (Mondlicht) und wieder an – der Knopf liegt unsichtbar über der Lampe und wandert mit ihr
       const k = document.createElement('button'); k.type = 'button'; k.className = 'hm-lampe-k'; k.setAttribute('aria-label', 'Licht im Haus aus- und einschalten'); k.setAttribute('aria-pressed', 'true');
@@ -976,9 +1015,16 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
       if (SZ.m > 0) { const z = sl ? 1 : SZ.w > 0.8 && SZ.op > 0.6 ? 1 : 0; if (SZ.g !== z) { SZ.g = sl ? z : clamp(SZ.g + Math.sign(z - SZ.g) * dt / (SZ.m === 2 ? 2.6 : 1.0)); dirty = true; } }
       if (SZ.m === 3) { if (sl || SZ.s < 1.2) emMessen(); if (sl) SZ.s = 99; else if (!paused && SZ.w >= 1 && SZ.op > 0.6) SZ.s += dt; dirty = true; } // die Ziele der Schrift stehen, bevor der Flug beginnt
       const b = BT[SZ.i], szT = b.m !== undefined, bereit = szT ? !SZ.bl && SZ.w >= 1 && SZ.m === b.m && SZ.g >= 1 : !SZ.bl;
-      if (b.d && SZ.auto && !SZ.halt && !SZ.rueck && !sl && !paused && bereit) { SZ.tt += dt; if (SZ.tt >= b.d) btGo(SZ.i + 1); }
+      // „Sie führen die Hand“: von selbst laufen nur die Übergangsbilder weiter (Rückenlage → Gehirn, Bauchlage → Wirbelsäule) – sie sind die Folge eines Tipps
+      if (b.d && (HAND ? szT : SZ.auto) && !SZ.halt && !SZ.rueck && !sl && !paused && bereit) { SZ.tt += dt; if (SZ.tt >= b.d) btGo(SZ.i + 1); }
+      HDG.vor = HAND && szT && b.d && bereit && (SZ.rueck || sl || paused) ? 1 : 0;
+      if (HAND) { // Geste: die Hand geht in rund einer Sekunde an die getippte Stelle, dann wechselt das Bild; im neuen Bild steht sie wieder am Platz
+        if (HDG.art) { HDG.t += dt; HDG[HDG.art] = clamp(HDG.t / 0.9); dirty = true; if (HDG.t >= 1.05) { const z = HDG.ziel; HDG.art = ''; HDG.fest = true; btGo(z); if (SZ.i !== z) HDG.fest = false; } }
+        else if (HDG.fest) { if (SZ.m !== 0) { HDG.kopf = HDG.rueck = 0; HDG.fest = false; } else if (SZ.i === 0) HDG.fest = false; }
+        else if (HDG.kopf > 0 || HDG.rueck > 0) { HDG.kopf = Math.max(0, HDG.kopf - dt / 0.6); HDG.rueck = Math.max(0, HDG.rueck - dt / 0.6); dirty = true; }
+      }
       if (SZ.i > 0 && tpSeg.length) { // Strich des laufenden Takts: Szenen zählen Wechsel und Hände mit
-        const gd = b.m === 2 ? 2.6 : 1, f = !b.d ? 1 : szT ? clamp((SZ.w * W_DAUER + SZ.g * gd + SZ.tt) / (W_DAUER + gd + b.d)) : clamp(SZ.tt / b.d), fs = f.toFixed(3);
+        const gd = b.m === 2 ? 2.6 : 1, f = !b.d || (HAND && (!szT || HDG.vor)) ? 1 : szT ? clamp((SZ.w * W_DAUER + SZ.g * gd + SZ.tt) / (W_DAUER + gd + b.d)) : clamp(SZ.tt / b.d), fs = f.toFixed(3);
         if (fs !== SZ.fS) { SZ.fS = fs; tpSeg[SZ.i - 1].style.setProperty('--f', fs); } }
       SZ.hero = sl ? (SZ.i === 0 ? 1 : 0) : clamp(SZ.hero + (SZ.i === 0 && SZ.m === 0 ? dt / 0.5 : -dt / 0.3));
       const o = SZ.op > 0.995 ? '' : fmt(SZ.op); if (o !== SZ.opS) { SZ.opS = o; canvas.style.opacity = o; }
@@ -1250,7 +1296,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
       if (szEnd) { const e = SZ.s, auf2 = easeIO(clamp((e - 1.7) / 1.3));
         Z = posen(TS.haut, { k: 0, auf: 0, sitz: (1 - auf2) * hf, steh: auf2, los: easeIO(clamp((e - 0.4) / 1.0)) });
         flug = [clamp((e - 1.2) / 2.3), smooth(3.4, 4.2, e), clamp((EMZ.gr || 2) * 0.86, 1.5, 2.6)]; }
-      else Z = liegt ? lagePosen(TS.haut, lgM, { g: easeIO(SZ.g) }) : posen(TS.haut, { k: TS.k, auf: TS.auf, sitz: TS.sitz, steh: HEIM4 ? TS.steh : 0, kopf });
+      else Z = liegt ? lagePosen(TS.haut, lgM, { g: easeIO(SZ.g) }) : posen(TS.haut, { k: TS.k, auf: TS.auf, sitz: TS.sitz, steh: HEIM4 ? TS.steh : 0, kopf: HAND ? easeIO(HDG.kopf) : kopf, rueck: HAND ? easeIO(HDG.rueck) : 0 });
       thPose = Z.fig;
       // Probe „glatt“: die Flächen stehen, sobald sich die Punkte gesammelt haben (Ankommen), und treten zurück, sobald sich etwas wandelt
       // (Staub zwischen zwei Bildern, Auflösen im Schlussbild) – dann übernehmen die Punkte
@@ -1412,6 +1458,45 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
       SY_LP.forEach((L) => { const t = zeig ? `${(v.ax + (cw * L.p[0] + sw * L.p[2] - v.fx) * v.s).toFixed(1)}px ${(v.ay - (L.p[1] - L.p[2] * TILT - v.fy) * v.s).toFixed(1)}px` : '';
         if (t !== L.s) { L.s = t; L.k.style.translate = t; L.k.classList.toggle('on', !!t); } });
     }
+    if (HAND && HDG.el.length) { // „Sie führen die Hand“: je Bild die Stellen am Körper, die weiterführen – Ort aus der Projektion der Bühne (wie im Shader)
+      const cw = Math.cos(sway), sw = Math.sin(sway), b = BT[SZ.i], z = b.st !== undefined ? TP_ST[b.st] : null, P = [], jetzt = performance.now() / 1000;
+      const xy = (p) => { const t = -sw * p[0] + cw * p[2]; return [v.ax + (cw * p[0] + sw * p[2] - v.fx) * v.s, v.ay - (p[1] - p[2] * tiltJ - t * tiltD - v.fy) * v.s]; };
+      const steht = !SZ.bl && SZ.op > 0.98 && SZ.w >= 1 && TP.out < 0.4 && jetzt > TP.ut + TP.ud + 0.2 && jetzt > TP.at + TP.ad;
+      if (!steht || !TS.st) { /* unterwegs: keine Punkte */ }
+      else if (SZ.i === 0) { // Startbild: vier Stellen; es pulsiert das erste Thema, das noch nicht besucht wurde
+        if (SZ.m === 0 && heroA > 0.98 && !HDG.art && !HDG.fest && HDG.kopf + HDG.rueck < 0.01 && (paused || sl || TS.t > 4.4) && thPose) {
+          const iB = BT.findIndex((q) => q.m === 2), iN = BT.findIndex((q) => q.st !== undefined && TP_ST[q.st].g === 3), iL = BT.length - 1, war = (a, b) => { for (let q = a; q <= b; q++) if (HDG.war.has(q)) return true; return false; }, puls = [[1, iB - 1], [iB, iB + 1], [iN, iN], [iL, iL]].find((q) => !war(q[0], q[1]));
+          P.push({ n: 'Gehirn', ziel: 1, art: 'kopf', p: [2, 187, 14], un: !desk, li: desk }, { n: 'Rücken', ziel: iB, art: 'rueck', p: [0, 62, 27] },
+            { n: 'Nerven', ziel: iN, art: 'arm', p: stellePunkt([-(GEL.E[0] - 3), GEL.E[1] + 24, GEL.E[2] + 12], thPose), li: true }, { n: 'Leitsatz', ziel: iL, art: 'herz', p: [-11, 126, 24] });
+          P.forEach((q) => { q.puls = !!puls && q.ziel === puls[0]; });
+        }
+      } else if (b.m === 1 || b.m === 2) { // Rückenlage, Bauchlage: nur wenn das Bild wartet (rückwärts erreicht, Animation aus) – sonst geht es von selbst weiter
+        if (HDG.vor && SZ.m === b.m && thPose) P.push(b.m === 1 ? { n: 'Gehirn', ziel: SZ.i + 1, p: stellePunkt([0, 184, 16], thPose), puls: true } : { n: 'Wirbelsäule', ziel: SZ.i + 1, p: stellePunkt([0, 44, rueckenZ(TS.haut, 44)], thPose), puls: true, un: true });
+      } else if (z && z.g === 1 && HB) { // Gehirn: das nächste Areal; nach dem letzten der Weg hinunter zum Rücken (am Hirnstamm)
+        const A = HB.ar[z.k + 1];
+        P.push(A ? { n: A.name.split(' ')[0], ziel: SZ.i + 1, p: A.p, puls: true, aus: true } : { n: 'Rücken', ziel: SZ.i + 1, p: [HB.c[0], HB.c[1] - HB.h[1] * 1.28, HB.c[2] - HB.h[2] * 0.25], puls: true });
+      } else if (z && z.g === 2) { // Wirbelsäule zum Antippen: ein ruhiger Punkt an den Nerven des Arms – hier pulsiert schon der Regler.
+        // In der Nahansicht (und bei „Animation aus“) gehört das Bild den Wirbeln: der Punkt steht dann rechts in der Zeile der Leiste
+        const nah = FSG.hun ? FSG.hun[0] : 0;
+        if (FSG.hz > 0.98 && nah < 0.05) P.push({ n: 'Nerven', ziel: SZ.i + 1, p: [-(GEL.E[0] + 2), GEL.E[1] + 6, GEL.E[2]], zeig: true, li: true });
+        else if (FSG.hz > 0.98 && nah > 0.95 && tpJetzt) {
+          if (HDG.ak !== `${W}|${H}`) { HDG.ak = `${W}|${H}`; const a = tpJetzt.getBoundingClientRect(), r = root.getBoundingClientRect(); HDG.anker = [a.right - r.left - 6, a.top + a.height / 2 - r.top]; }
+          P.push({ n: 'Nerven', ziel: SZ.i + 1, px: HDG.anker, zeig: true, li: true }); }
+      } else if (z && z.g === 3) P.push({ n: 'Leitsatz', ziel: SZ.i + 1, p: [-11, 126, 24], puls: true });
+      HDG.el.forEach((L, k) => { const q = P[k]; let t = '';
+        if (q) { const c = q.px || xy(q.p); t = `${c[0].toFixed(1)}px ${c[1].toFixed(1)}px`;
+          if (q.n !== L.n) { L.n = q.n; L.sp.textContent = q.n; L.k.setAttribute('aria-label', q.n === 'Leitsatz' ? 'Weiter zum Leitsatz' : `Weiter: ${q.n}`); L.b = 0; }
+          if (!L.b) { if (!L.s) { L.k.style.translate = t; L.k.classList.add('on'); } L.b = L.sp.offsetWidth; }
+          L.ziel = q.ziel; L.art = q.art || '';
+          if (!!q.puls !== L.puls) { L.puls = !!q.puls; L.k.classList.toggle('is-puls', L.puls); }
+          const zeig = !!(q.puls || q.zeig); if (zeig !== L.zeig) { L.zeig = zeig; L.k.classList.toggle('is-zeig', zeig); }
+          // Schild rechts vom Punkt; links, wenn es rechts nicht passt, so verlangt ist oder (Gehirn) der Punkt links der Bildmitte sitzt und links Platz ist
+          const passtR = c[0] + 26 + L.b <= W - 8, passtL = c[0] - 26 - L.b >= 8, li = q.li ? passtL || !passtR : q.aus && c[0] < v.ax ? passtL : !passtR;
+          if (li !== L.li) { L.li = li; L.k.classList.toggle('li', li); }
+          if (!!q.un !== L.un) { L.un = !!q.un; L.k.classList.toggle('un', L.un); }
+          const ub = !!q.aus && !passtL && c[0] < v.ax; if (ub !== L.ub) { L.ub = ub; L.k.classList.toggle('ub', ub); } }
+        if (t !== L.s) { L.s = t; if (t) L.k.style.translate = t; L.k.classList.toggle('on', !!t); } });
+    }
     if (HEIM && HM.los && heroA !== HM.k) { HM.k = heroA; const v = heroA < 0.01 ? 'hidden' : ''; if (HM.svg) { HM.svg.style.opacity = fmt(heroA); HM.svg.style.visibility = v; } HM.los.style.opacity = fmt(heroA); HM.los.style.visibility = v; if (HS.knopf) HS.knopf.style.visibility = v; }
     if (HEIM5) { // Schlussbild: der Leitsatz steht im Platz des Starttexts; „nicht ich.“ kommt erst, wenn die Punkte des Therapeuten es geschrieben haben
       const an = szEnd && SZ.op > 0.5 && SZ.s > 0.15, o = an ? fmt(smooth(3.3, 4.1, SZ.s)) : '';
@@ -1435,6 +1520,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     pointer: () => PT, // Zeiger (Bildpunkte der Bühne, Stärke k) – Puls führt damit seine eigenen Bühnen
     thKopf: (k) => { TS.kfix = k; dirty = true; }, // nur zum Prüfen: Hände am Kopf festhalten (0 … 1; < 0 = läuft wieder)
     takt: (i, sofort, halt) => { if (HEIM5) { btGo(i, sofort); if (halt) SZ.rueck = true; } }, szene: () => (HEIM5 ? { i: SZ.i, m: SZ.m, zm: SZ.zm, w: +SZ.w.toFixed(2), g: +SZ.g.toFixed(2), op: +SZ.op.toFixed(2), n: BT.length } : null), // Runde 2: Takt anfahren (halt: bleibt stehen) · Zustand der Szenen
+    hand: () => (HAND ? { art: HDG.art, kopf: +HDG.kopf.toFixed(2), rueck: +HDG.rueck.toFixed(2), vor: HDG.vor, hz: +FSG.hz.toFixed(2), nah: FSG.hun ? +FSG.hun[0].toFixed(2) : null, war: [...HDG.war], p: HDG.el.filter((L) => L.s).map((L) => [L.n, L.ziel, L.puls, L.s]) } : null), handGeh: (z, a) => handGeh(z, a), // nur zum Prüfen: Zustand der Bedienung „Sie führen die Hand“
     thZeit: (t) => { TS.t = Math.max(0, t); TS.fix = t >= 0; dirty = true; }, // nur zum Prüfen: Zeit des Startbilds 3 festhalten (t < 0 = läuft weiter)
     hausZeit: (t) => { HS.t = Math.max(0, t); HS.fix = t >= 0; dirty = true; }, // nur zum Prüfen: Zeit des Startbilds 2 festhalten (t < 0 = läuft weiter)
     state: () => ({ th: HEIM3 ? { t: +TS.t.toFixed(2), k: +TS.k.toFixed(2), auf: +TS.auf.toFixed(2), bau: +TS.bau.toFixed(2), n: TS.st ? TS.st.count : 0, hy: TS.hy == null ? null : +TS.hy.toFixed(1), hh: +FSG.hh.toFixed(2), sk: +TS.sk.toFixed(2) } : null, haus: HEIM2 ? { t: +HS.t.toFixed(2), an: +HS.an.toFixed(2), ziel: HS.ziel, n: HS.st ? HS.st.count : 0 } : null, stil: mode, mix: +mixK.toFixed(2), kino: +kinoK.toFixed(2), echt, buildMs, sp: +SP.toFixed(2), ptr: +PT.k.toFixed(2), u: +S.u.toFixed(3), us: +S.us.toFixed(3), tip: +S.tip.toFixed(1), cur: S.cur, idle: +S.idle.toFixed(1), act: S.act.map((x) => +x.toFixed(2)), auto: S.auto.map((x) => +x.toFixed(2)), sol: S.sol.map((x) => +x.toFixed(2)), rest: S.rest.map((x) => +x.toFixed(2)), done: S.done.slice(), gl: !!st, n: pts.count, still: still(), handK: +hk.toFixed(2), txt: +S.txt.toFixed(2), satz: SATZ.n, view: S.view && { s: +S.view.s.toFixed(2), ax: Math.round(S.view.ax), ay: Math.round(S.view.ay) } }),

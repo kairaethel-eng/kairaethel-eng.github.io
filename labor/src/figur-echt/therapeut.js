@@ -51,14 +51,16 @@ export const AMKOPF = {
 const mixV = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const zielMix = (a, b, k) => { const h = Math.sin(Math.PI * k); return { ziel: mixV(a.ziel, b.ziel, k).map((v, i) => v + b.bogen[i] * h), nrm: mixV(a.nrm, b.nrm, k), fin: mixV(a.fin, b.fin, k), pol: mixV(a.pol, b.pol, k), auto: a.auto + (b.auto - a.auto) * k, beuge: a.beuge + (b.beuge - a.beuge) * k }; };
 // los (0 … 1, Runde 2, Schlussbild): er nimmt die Hände weg, richtet sich auf und tritt einen Schritt zurück
-export function posen(haut, { k = 0, auf = 1, sitz = 0, steh = 0, kopf = 0, los = 0 } = {}) {
-  auf *= 1 - kopf;
+// rueck (0 … 1, Bedienung „Sie führen die Hand“): er lässt ihren Arm sinken und legt die Hand von der Schulter zwischen ihre Schulterblätter
+export const AMRUECKEN = { x: -9, y: 121, nrm: [0.05, 0.05, 1], fin: [0.5, 0.82, 0.12], pol: [-0.4, -0.7, -0.6], auto: 0.5, beuge: 0.3, bogen: [-9, 0, -13], schritt: [6, 0, -12] };
+export function posen(haut, { k = 0, auf = 1, sitz = 0, steh = 0, kopf = 0, los = 0, rueck = 0 } = {}) {
+  auf *= (1 - kopf) * (1 - rueck);
   const ab = (TH.ab0 + (TH.ab1 - TH.ab0) * k) * deg * auf, vor = TH.vor * deg * auf, ell = TH.ell * deg * auf;
   const fig = { arm: [sitz > 0 ? armTeil(ruheArm(haut), sitz) : null, armFrei({ ab, vor, ell })] };
   if (sitz > 0) fig.bein = [0, 1].map((s) => ({ vor: SITZ.hueft[s] * deg * sitz, knie: SITZ.knie[s] * deg * sitz }));
   if (steh > 0) fig.versatz = [0, 0, SITZ.steh * steh];
   const pp = (p) => stellePunkt(p, fig);
-  const psi = TH.psi * deg, t = TH.t.map((v, i) => v + AMKOPF.schritt[i] * kopf), rumpf = (TH.rumpf + AMKOPF.rumpf * kopf) * deg;
+  const psi = TH.psi * deg, t = TH.t.map((v, i) => v + AMKOPF.schritt[i] * kopf + AMRUECKEN.schritt[i] * rueck), rumpf = (TH.rumpf + AMKOPF.rumpf * kopf) * deg;
   const Ry = M3.rot([0, 1, 0], psi), RyT = M3.tr(Ry), Rr = M3.rot([1, 0, 0], -rumpf);
   const lokal = (w) => vorRumpf(M3.mv(RyT, [w[0] - t[0], w[1] - t[1], w[2] - t[2]]), rumpf), lokR = (v) => M3.mv(Rr, M3.mv(RyT, v));
   // Ziele an der gestellten Figur: oben auf der Schulter, unter dem Unterarm
@@ -66,7 +68,8 @@ export function posen(haut, { k = 0, auf = 1, sitz = 0, steh = 0, kopf = 0, los 
   const z1 = { ziel: schulter, nrm: [0.1, -1, 0.15], fin: [0.6, -0.25, 0.75], pol: [-0.3, -0.6, -0.8], auto: 0.6, beuge: 0.3 };
   const z2 = { ziel: [unter[0], unter[1] - 7, unter[2]], nrm: [0.25, 1, 0], fin: [0.6, 0, 0.5], pol: [-0.5, -1, 0.3], auto: 0.8, beuge: 0.4 };
   const loese = (z, s) => { const m = (v) => (s < 0 ? sp(v) : v); return armIK({ ziel: m(lokal(z.ziel)), nrm: m(lokR(z.nrm)), fin: m(lokR(z.fin)), pol: m(lokR(z.pol)), beuge: z.beuge, auto: z.auto }); };
-  const th = { arm: [loese(kopf > 0 ? zielMix(z1, AMKOPF.h1, kopf) : z1, 1), loese(kopf > 0 ? zielMix(z2, AMKOPF.h2, kopf) : z2, -1)], rumpf, kopf: M3.mm(M3.rot([1, 0, 0], 14 * deg), M3.rot([0, 1, 0], -18 * deg)), bein: [{ vor: 10 * deg, knie: 8 * deg }, { vor: -9 * deg, knie: 4 * deg }] };
+  const zr = rueck > 0 ? { ...AMRUECKEN, ziel: pp([AMRUECKEN.x, AMRUECKEN.y, rueckenZ(haut, AMRUECKEN.y) - 1.5]) } : null;
+  const th = { arm: [loese(kopf > 0 ? zielMix(z1, AMKOPF.h1, kopf) : zr ? zielMix(z1, zr, rueck) : z1, 1), loese(kopf > 0 ? zielMix(z2, AMKOPF.h2, kopf) : z2, -1)], rumpf, kopf: M3.mm(M3.rot([1, 0, 0], 14 * deg), M3.rot([0, 1, 0], -18 * deg)), bein: [{ vor: 10 * deg, knie: 8 * deg }, { vor: -9 * deg, knie: 4 * deg }] };
   if (los > 0) { th.arm = th.arm.map((a) => armTeil(a, 1 - los)); th.rumpf = rumpf * (1 - 0.7 * los); return { fig, th, ort: [t[0] - 15 * los, t[1], t[2] - 20 * los, psi] }; }
   return { fig, th, ort: [t[0], t[1], t[2], psi] };
 }
