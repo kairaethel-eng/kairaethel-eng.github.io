@@ -370,7 +370,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
       HM.g = { cx, floor: top + hoch * sH };
       if (HM.los) { HM.los.style.left = `${fmt(cx)}px`; HM.los.style.top = `${fmt(HM.g.floor + (desk ? 6 : 2))}px`; }
     } else if (HEIM3) { // Startbild 3: Figur und Therapeut als Paar – die Szene (TH_MASS, Körper-Einheiten um die Körpermitte der Figur) füllt den freien Raum
-      const knopf = desk ? 60 : 46, h1 = $('h1', heroEl), sub = $('.kf-sub', heroEl);
+      const knopf = FOLGE && !FG.ort ? 10 : desk ? 60 : 46, h1 = $('h1', heroEl), sub = $('.kf-sub', heroEl); // Vorschau „Neue Reihenfolge“, Startbild: kein Link unter der Szene – sie steht mittig im freien Raum
       const hT = topMode ? heroEl.offsetTop + h1.offsetTop + h1.offsetHeight + 6 : topH + 26, hB = topMode ? heroEl.offsetTop + sub.offsetTop - 6 : H * 0.972;
       const cx = desk ? W * 0.235 : W / 2, maxW = desk ? Math.min(2 * (cx - 14), W * 0.43) : W - 10;
       const MS = HEIM4 ? SITZ_MASS : TH_MASS, frei = Math.max(170, hB - hT - knopf), breit = MS.links + MS.rechts, hoch = MS.oben + MS.unten;

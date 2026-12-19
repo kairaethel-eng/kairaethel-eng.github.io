@@ -274,14 +274,11 @@ html.tipp .kf-tipp>#achse .axis-sticky{position:relative;top:auto;height:100%}
 .fg-fuss .foot{margin-top:0}
 .fg-blende{position:fixed;inset:0;z-index:19;background:#0A161B;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .28s var(--ease),visibility 0s .28s}
 .fg-blende.an{opacity:1;visibility:visible;transition:opacity .28s var(--ease)}
-html.folge .kf-heim .hm-acts a[href="#dach"]{display:none}
 .fg-an.fg-reise .hm-acts{display:none}
 .fg-an:not(.fg-reise) .hm-los{pointer-events:auto;cursor:pointer}
 .fg-an:not(.fg-reise) .hm-los{color:var(--txt);padding:0 .5rem 0 .75rem}
 .fg-an:not(.fg-reise) .hm-los span{text-decoration:underline;text-decoration-color:rgba(224,154,53,.75);text-decoration-thickness:1px;text-underline-offset:.35em}
 html.folge #m-title em{white-space:nowrap}
-.hm-acts .fg-k{display:none}
-@media (min-width:921px){.kf-heim .hm-acts .fg-k{display:inline-flex}.fg-an:not(.fg-reise) .hm-los{display:none}}
 .fg-leit{margin:2.25rem 0 0;padding-left:clamp(2.75rem,5vw,4.25rem);max-width:40rem;font:400 clamp(1.0625rem,1.5vw,1.25rem)/1.5 var(--sans);color:var(--txt)}
 .fg-leit span{display:block;margin-bottom:.5rem;font:600 .75rem/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
 .fg-leit em{font-family:var(--serif);font-style:italic;color:var(--amber)}
@@ -289,5 +286,57 @@ html.folge #m-title em{white-space:nowrap}
 .fg-weg a{display:inline-flex;align-items:center;gap:.25rem;min-height:2.75rem;color:var(--txt);font:500 .9375rem/1.3 var(--sans);text-decoration:underline;text-decoration-color:rgba(224,154,53,.75);text-decoration-thickness:1px;text-underline-offset:.35em}
 .fg-weg svg{width:1rem;height:1rem;flex:none;fill:none;stroke:var(--amber);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .fg-weg a:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
-@media print{.fg-slot{height:auto}.fg-blende{display:none}}
+/* Kai 19.12.2026, 19:42, Go per Karte „Alle fünf wie empfohlen“ – (1) Termin nur in der Kopfleiste, (2) Themen-Felder am Startbild und
+   schmale Themen-Leiste am Handy, (4) Porträt zuerst, (5) ein Takt für die Abstände. (3) ruhiger Grund: main.js (dim). */
+html.folge .kf-heim .kf-hero .hm-acts,html.folge .fg-an:not(.fg-reise) .hm-los{display:none}
+.fg-th{margin-top:1.5rem;max-width:34rem;pointer-events:auto}
+.fg-an.fg-reise .fg-th{display:none}
+.fg-th ol,.fg-leiste ol{list-style:none;margin:0;padding:0}
+.fg-th ol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid rgba(237,232,220,.22)}
+.fg-th li+li{border-left:1px solid var(--line)}
+.fg-th a{display:flex;flex-direction:column;gap:.4375rem;min-height:3.75rem;padding:.875rem .25rem 0 1rem;color:var(--txt);text-decoration:none;font:500 .9375rem/1 var(--sans);-webkit-tap-highlight-color:transparent}
+.fg-th li:first-child a{padding-left:0}
+.fg-th i{font:italic 400 1.625rem/1 var(--serif);color:var(--cc,var(--amber))}
+.fg-th span{align-self:flex-start;padding-bottom:.25rem;border-bottom:1px solid rgba(224,154,53,.6)}
+.fg-th a:focus-visible,.fg-leiste a:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
+@media (hover:hover){.fg-th a:hover span{border-bottom-color:var(--amber)}}
+.fg-th li:nth-child(1),.fg-leiste li:nth-child(1){--cc:#8DBF55}
+.fg-th li:nth-child(2),.fg-leiste li:nth-child(2){--cc:#6FA8C0}
+.fg-th li:nth-child(3),.fg-leiste li:nth-child(3){--cc:#E09A35}
+.fg-th li:nth-child(4),.fg-leiste li:nth-child(4){--cc:#5AA2D6}
+.fg-leiste{display:none}
+@media (max-width:920px){
+  .fg-th{margin-top:.75rem}
+  .fg-th a{min-height:3.25rem;padding:.625rem .125rem 0 .625rem;font-size:.8125rem;gap:.375rem}
+  .fg-th i{font-size:1.25rem}
+  html.folge .fg-leiste{display:block;position:absolute;left:0;right:0;top:100%;background:rgba(10,22,27,.94);box-shadow:0 1px 0 var(--line);opacity:0;visibility:hidden;transform:translateY(-.375rem);transition:opacity .3s var(--ease),transform .3s var(--ease),visibility 0s .3s}
+  html.folge.fg-l .fg-leiste{opacity:1;visibility:visible;transform:none;transition:opacity .3s var(--ease),transform .3s var(--ease)}
+  .fg-leiste ol{display:flex;justify-content:space-between;padding:0 max(var(--gut-r),3vw) 0 max(var(--gut),3vw)}
+  .fg-leiste a{display:flex;align-items:center;gap:.3125rem;min-height:2.5rem;border-bottom:2px solid transparent;color:var(--mute);text-decoration:none;font:500 .75rem/1 var(--sans);white-space:nowrap;transition:color .3s,border-color .3s}
+  .fg-leiste i{font:italic 400 .8125rem/1 var(--serif);color:color-mix(in srgb,var(--cc) 70%,var(--mute))}
+  .fg-leiste a.on{color:var(--txt);border-bottom-color:var(--cc)}
+  .fg-leiste a.on i{color:var(--cc)}
+  html.folge .chap-now{transition:opacity .3s var(--ease),visibility 0s}
+  html.folge.fg-l .top:not(.menu-open) .chap-now{opacity:0;visibility:hidden;transition:opacity .3s var(--ease),visibility 0s .3s}
+  html.folge.fg-l .serv-stage{top:calc(env(safe-area-inset-top,0px) + 6.75rem)}
+}
+@media (prefers-reduced-motion:reduce){html.folge .fg-leiste{transition:none;transform:none}}
+html.folge .fg-txt>.kicker{display:none}
+html.folge .fg-zu>.ueber{margin-top:0}
+html.folge .fg-zu>.fg-txt{margin-top:3.5rem}
+@media (max-width:560px){html.folge .fg-zu>.ueber{grid-template-columns:minmax(0,9rem) minmax(0,1fr)}}
+@media (min-width:921px){
+  html.folge .fg-zu{display:grid;grid-template-columns:minmax(0,19rem) minmax(0,1fr);column-gap:clamp(3rem,6vw,6.5rem);align-items:start}
+  html.folge .fg-zu>.ueber{grid-template-columns:minmax(0,1fr);max-width:none;gap:1.75rem}
+  html.folge .fg-zu>.fg-txt{margin-top:0}
+}
+html.folge .auftakt-blk,html.folge .auftakt-blk[data-for="bewegung"]{min-height:0}
+@media (min-width:921px){html.folge .auftakt-blk{padding-top:clamp(8rem,20vh,12rem)}} /* PC: ein Fünftel der Bildhöhe vor jedem Thema (Handy: --gap-chap = 9rem, dasselbe Maß) */
+html.folge{--fg-nach:clamp(3rem,8vh,5rem)} /* Abstand vom Auftakt (Linie) zum ersten Inhalt – in allen Kapiteln derselbe */
+html.folge.auftakt .roof{padding-top:calc(var(--fg-nach) - .5rem)} /* ,5rem = leerer Rand über der Dachlinie */
+html.folge.door-walk .auftakt-blk[data-for="tuer"]{margin-bottom:calc(var(--fg-nach) - 6.25rem)} /* die Tür-Bühne hält 6,25rem für die Kopfleiste frei – der Auftakt rückt um den Rest heran */
+@media (max-width:920px){html.folge .auftakt-blk[data-for="bewegung"]{padding-top:calc(var(--gap-chap) - 1.125rem)}} /* 1,125rem = Fuß des Startbilds unter den Themen-Feldern */
+html.folge .rules-sticky{padding-block:var(--gap-sub) 0} /* die Hausordnung ist ein Block von Kapitel 02; der Abstand zum nächsten Thema steckt im Auftakt */
+html.folge .fg-zu>.ueber{align-items:start}
+@media print{.fg-slot{height:auto}.fg-blende,.fg-th,.fg-leiste{display:none}}
 

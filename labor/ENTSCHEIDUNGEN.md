@@ -1,8 +1,12 @@
 # Labor – Entscheidungen & Merkliste
 
-Stand: 19.12.2026 · Arbeitsstand ist **Puls · Scan** (`test-4-puls-scan.html`, Vorschau `live/`). Regel: erst erörtern, Umsetzung nur nach Kais „Go“.
+Stand: 20.12.2026 · Arbeitsstand ist **Puls · Scan** (`test-4-puls-scan.html`, Vorschau `live/`). Regel: erst erörtern, Umsetzung nur nach Kais „Go“.
 Neueste Entscheidung oben. Überholte ganze Abschnitte (Figur plus, Tür-Entwurf A/C, Willkommenszeile, Porträt-Entwürfe, Zuhause, Hausbesuch, alte Offen-Listen) liegen in `archiv/ENTSCHEIDUNGEN-ueberholt.md`.
 **Achtung bei Abschnitten vor dem 22.11.:** Dort stehen gültige Merkregeln neben Überholtem. Überholt sind insbesondere: Tür C und Tür-Bühne „Hineingehen“ (ersetzt durch den Raum, 23.11.), „Figur plus“ und die gezeichnete Figur (ersetzt durch die echte Figur, 23.11.), „Grün nur im Logo“ (seit 22.11. auch Raumfarbe), „kein Rot an der Manuthera“ (seit 23.11. Verlauf Bernstein → Rot-Orange), Logo nach dem Original / groß am Start (Logo A bleibt), Partikel-Haus, Röntgenblick, Ego-Rundgang, Kapitel 05 „Licht“. Was `CLAUDE.md` sagt, hat Vorrang.
+
+## 20.12.2026 – Vorschau `?folge=1`: Themen sichtbar, ruhiger Grund, fester Takt (Kai, Karte „Alle fünf wie empfohlen“)
+- Kai 19.12., 19:42: Termin stand doppelt, die Hauptthemen gingen oben unter, die Partikel hinter Kapitel 02 brachten Unruhe, das Porträt soll nach oben, die Abstände zwischen den Themen passten nicht.
+- **Merkregeln für die Vorschau (Abnahme offen):** „Termin“ steht einmal je Bildschirm (Kopfleiste). Das Startbild ist das Inhaltsverzeichnis (vier nummerierte Felder). Kapitel heißen nach ihrem Inhalt, das Haus-Bild steht klein dahinter („03 Therapien · Das Dach“). **Partikel nur dort, wo sie etwas zeigen – nie hinter oder über Schrift.** In Kapitel 02 ist das Bild das Porträt. Vor jedem Thema derselbe Abstand (rund ein Fünftel der Bildhöhe), der Auftakt ist so hoch wie sein Inhalt. Bildschirmfüllende Bühnen (Tür, Reise) bekommen keine Leiste darüber.
 
 ## 19.12.2026 – Reihenfolge der Seite: das Wichtige zuerst, Verweilen am Ende (Kai, Vorschau `?folge=1`)
 - Kai: Besucher sollen die wichtigsten Themen sofort sehen (Warum Home of, Therapien, Kontakt); die großen Animationen laden am Ende zum Verweilen ein. Seine Besucher kommen überwiegend auf Empfehlung.

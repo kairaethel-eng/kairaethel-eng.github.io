@@ -195,25 +195,37 @@ if (FOLGE) {
   if (fuss) { const f = document.createElement('div'); f.className = 'fg-fuss'; main.appendChild(f); f.appendChild(fuss); } // die Fußzeile steht im Kapitel „Tür“ – sie gehört ans Seitenende
   document.documentElement.classList.add('folge');
   const nav = (h, no, name, sub) => { const a = $(`#chapters a[href="${h}"]`); if (a) a.innerHTML = `<i>${no}</i><span class="ct">${name}${sub ? `<small>${sub}</small>` : ''}</span>`; return a; };
-  nav('#start', '01', 'Ankommen', 'Physiotherapie'); nav('#bewegung', '02', 'Zuhause', 'Warum Home of'); nav('#dach', '03', 'Dach', 'Therapien &amp; Praxis'); nav('#tuer', '04', 'Tür', 'Kontakt &amp; Termin');
+  nav('#start', '01', 'Ankommen', 'Physiotherapie'); nav('#bewegung', '02', 'Zuhause', 'Warum Home of'); nav('#dach', '03', 'Therapien', 'Das Dach'); nav('#tuer', '04', 'Kontakt', 'Die Tür');
   const ak = nav('#achse', '05', 'Körper', 'Zum Verweilen'); if (ak) { ak.setAttribute('href', '#koerper'); ak.parentNode.parentNode.appendChild(ak.parentNode); }
   const sk = $('.skip'); if (sk) sk.setAttribute('href', '#fgOben');
   // „Warum Home of“: die Zeile „Ein Zuhause für Ihren Körper.“ steht schon im Startbild – hier beantwortet die Überschrift die Frage nach dem Namen
   const h2 = $('#m-title'), sub = $('#bewegung .statement-sub'), sign = $('#bewegung .sign');
   if (h2) h2.innerHTML = 'Warum <em>Home of</em> Physiotherapy?';
   if (sub) sub.textContent = 'Weil es ein Haus sein soll, in dem Sie ankommen, sich wohlfühlen und das ganze Spektrum der Physiotherapie unter einem Dach finden.';
-  // dritter Weg vom Startbild (PC: Knopf in der Reihe; Handy: der Link unter der Szene, kapitel.js)
-  { const acts = $('#start .hm-acts'), termin = acts && acts.querySelector('[data-termin]');
-    if (acts) { const k = document.createElement('a'); k.className = 'btn btn-ghost fg-k'; k.href = '#koerper'; k.textContent = 'Einmal durch den Körper';
-      k.addEventListener('click', (e) => { e.preventDefault(); kf.folgeGeh(1); }); acts.insertBefore(k, termin); } }
+  // Kai 19.12., 19:42 („2 mal Termin Button?“, „die Hauptthemen … gehen irgendwie unter“), Go per Karte „Alle fünf wie empfohlen“:
+  // das Startbild ist das Inhaltsverzeichnis – unter der Szene vier nummerierte Felder statt der Knöpfe (Termin steht in der Kopfleiste);
+  // am Handy bleiben dieselben vier danach als schmale Leiste unter der Kopfleiste stehen (.fg-leiste, Sichtbarkeit im Takt weiter unten).
+  const FG_TH = [['#bewegung', '02', 'Zuhause'], ['#dach', '03', 'Therapien'], ['#tuer', '04', 'Kontakt'], ['#koerper', '05', 'Körper']];
+  const fgGeh = (e) => { const id = e.currentTarget.getAttribute('href'), t = $(id); if (!t) return; e.preventDefault();
+    if (id === '#koerper') kf.folgeGeh(1); else { scrollToY((auftakt[t.id] || t).getBoundingClientRect().top + scrollY); if (!t.hasAttribute('tabindex')) t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); }
+    try { history.replaceState(null, '', id); } catch (err) { /* z. B. file:// */ } };
+  const fgListe = (cls, label) => { const n = document.createElement('nav'); n.className = cls; n.setAttribute('aria-label', label);
+    n.innerHTML = '<ol>' + FG_TH.map(([h, no, name]) => `<li><a href="${h}"><i>${no}</i> <span>${name}</span></a></li>`).join('') + '</ol>';
+    n.querySelectorAll('a').forEach((x) => x.addEventListener('click', fgGeh)); return n; };
+  { const acts = $('#start .hm-acts'); if (acts) acts.parentNode.insertBefore(fgListe('fg-th', 'Themen der Seite'), acts.nextSibling); }
+  { const tn = $('#top'); if (tn) tn.appendChild(fgListe('fg-leiste', 'Themen der Seite, Kurzleiste')); }
   // Kai 19.12., 18:35: Besucher kommen überwiegend auf Empfehlung – wer so kommt, will wissen, wie es losgeht: kurzer Weg zu „Ihr erster Besuch“
   { const ue = $('#bewegung .ueber'), ziel = $('#b-title');
-    if (ue && ziel) { ue.insertAdjacentHTML('afterend', '<p class="fg-weg"><a href="#b-title">Empfohlen worden? So läuft Ihr erster Besuch ab<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></a></p>');
+    if (ue && ziel) { ue.parentNode.insertAdjacentHTML('beforeend', '<p class="fg-weg"><a href="#b-title">Empfohlen worden? So läuft Ihr erster Besuch ab<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></a></p>');
       $('#bewegung .fg-weg a').addEventListener('click', (e) => { e.preventDefault(); scrollToY(ziel.getBoundingClientRect().top + scrollY - VH * 0.2); if (!ziel.hasAttribute('tabindex')) ziel.setAttribute('tabindex', '-1'); ziel.focus({ preventScroll: true }); }); } }
   // sichtbare Kapitel-Ziffern außerhalb der Auftakte
   { const zif = (sel, no) => { const e = $(sel); if (e) e.textContent = no; }; zif('#allTitle i', '03'); zif('#terminSheet .kicker i', '04');
     $$('dialog .kicker').forEach((k) => { if (/Achse/.test(k.textContent)) k.innerHTML = k.innerHTML.replace('03', '05').replace('Achse', 'Körper'); }); }
   if (sign) sign.insertAdjacentHTML('afterend', '<p class="fg-leit"><span>Mein Leitsatz</span>Der Körper heilt sich selbst, <em>nicht ich.</em> Ich begleite ihn dabei.</p>');
+  // Kai 19.12., 19:42 („Portrait nach oben, danach Text und Philosophie“): Porträt und Fakten stehen direkt nach dem Auftakt, der Text folgt
+  // (PC: Porträt links, Text rechts). Die Texte ziehen dafür in einen eigenen Block .fg-txt.
+  { const ue = $('#bewegung .ueber'), w = ue && ue.parentNode;
+    if (w) { const tx = document.createElement('div'); tx.className = 'fg-txt'; [...w.children].forEach((c) => { if (c !== ue) tx.appendChild(c); }); w.classList.add('fg-zu'); w.appendChild(ue); w.appendChild(tx); } }
 }
 // Ohne WebGL (oder wenn eine Bühne scheitert): Standbilder statt Partikel, Hinweise weg (A2, CSS html.no-gl)
 const noGl = () => { document.documentElement.classList.remove('seg-rows', 'seg-scan', 'seg-pc'); document.documentElement.classList.add('no-gl'); };
@@ -1391,7 +1403,7 @@ const axisNote = $('#achse .note'), dachSec = $('#dach'), dTitleEl = $('#d-title
 // die Kicker bleiben. Kapitelanfang für Formwechsel, Kopfleiste und Kapitel-Links ist die Oberkante des Auftakts (auTop).
 const AU_INFO = { bewegung: ['02', 'Bewegung', 'Über HOP'], achse: ['03', 'Achse', 'Wirbelsäule'], dach: ['04', 'Dach', 'Praxis &amp; Leistungen'], tuer: ['05', 'Tür', 'Kontakt &amp; Termin'] };
 if (FUS) delete AU_INFO.achse; // Fusion: Kapitel 03 gehört zu Kapitel 01 – kein eigener Auftakt
-if (FOLGE) { AU_INFO.bewegung = ['02', 'Zuhause', 'Warum Home of']; AU_INFO.dach = ['03', 'Dach', 'Therapien &amp; Praxis']; AU_INFO.tuer = ['04', 'Tür', 'Kontakt &amp; Termin']; AU_INFO.koerper = ['05', 'Körper', 'Zum Verweilen']; }
+if (FOLGE) { AU_INFO.bewegung = ['02', 'Zuhause', 'Warum Home of']; AU_INFO.dach = ['03', 'Therapien', 'Das Dach']; AU_INFO.tuer = ['04', 'Kontakt', 'Die Tür']; AU_INFO.koerper = ['05', 'Körper', 'Zum Verweilen']; }
 const auftakt = {};
 {
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.3 });
@@ -2013,7 +2025,7 @@ if (licht) {
 
 // ---------- Kapitel → Formen ----------
 const chapters = $$('.chapter');
-const navLinks = $$('#chapters a'), chapNow = $('#chapNow');
+const navLinks = $$('#chapters a'), chapNow = $('#chapNow'); let fgLeisteAn = false, fgLeisteEl = null;
 // Handy/Tablet: Kapitelanzeige aufklappen → Kapitel wählen
 const topNav = $('#top');
 function setMenu(open) {
@@ -2534,7 +2546,7 @@ function tick() {
   else { const d = tm - morphNow, st = dt / FORM_SEK * Math.max(1, Math.abs(d)); morphNow = Math.abs(d) <= st ? tm : morphNow + Math.sign(d) * st; }
   uniforms.uMorph.value = morphNow;
   uniforms.uVeil.value = morphNow > 2.02 && morphNow < 3 && (isDesktop() ? pcScan() : scanOn()) ? 1 : 0; // Scanner (Handy und PC): Weg Wirbelsäule <-> Dach unsichtbar („1a“)
-  uniforms.uKeep.value = isDesktop() ? 0 : 1; // Handy/Tablet: Streifen laufen hinter den HOP-Kreisen weiter
+  uniforms.uKeep.value = isDesktop() || FOLGE ? 0 : 1; // Handy/Tablet: Streifen laufen hinter den HOP-Kreisen weiter (Vorschau „Neue Reihenfolge“: nur die Kreise)
   // 20.11.: der Staub läuft jetzt über die Zeit – wer schnell weiterwischt, hat die Überschrift von Kapitel 04 schon im Lesebereich,
   // während er noch unterwegs ist. Dann wird er dünner und verschwindet (nur die Menge hängt am Scrollen, nicht der Ablauf).
   const dustFree = 1 - smooth(VH * 0.82, VH * 0.5, dTitleEl.getBoundingClientRect().top);
@@ -2559,6 +2571,10 @@ function tick() {
   let dim = isDesktop() ? smooth(vh * 0.95, vh * 0.1, doorTop) : smooth(vh * 1.6, vh * 0.7, doorTop); // 16.11.: Ausblenden zur Tür langsamer
   const dimMax = 1; // Kontakt: Partikel blenden ganz aus (Handy und PC)
   if (FOLGE && fusZone) dim = 0; // Vorschau „Neue Reihenfolge“: die Reise steht hinter der Tür – an der Station „Wirbelsäule“ gehört die Wolke wieder der Figur
+  // Kai 19.12., 19:42 („Partikel bei 2 im Hintergrund … bringen Unruhe“), Go per Karte: in der Vorschau steht hinter und über Schrift keine
+  // Wolke mehr – die Bänder von Kapitel 02 und der Staub auf dem Weg zum Dach bleiben aus, zu sehen sind nur die HOP-Kreise der Hausordnung
+  // (eigener freier Platz) und die Dachlinie am Linienhaus.
+  if (FOLGE && !fusZone && morphNow < 2.98) dim = Math.max(dim, morphNow < 1.6 ? 1 - logoNow : 1);
   if (!isDesktop()) {
     if (morphNow > 0.3 && morphNow < 1.6) dim = Math.max(dim, 0.55 * (1 - logoNow)); // Bewegungslinien leise hinter Text, die HOP-Kreise zur Hausordnung in voller Helligkeit
   }
@@ -2614,6 +2630,14 @@ function tick() {
     const nk = navIdx === 99 ? navLinks.findIndex((a) => a.getAttribute('href') === '#koerper') : FUS ? navLinks.findIndex((a) => a.getAttribute('href') === '#' + chapters[navIdx].id) : navIdx; // Fusion: Kapitel stehen in anderer Reihenfolge als die Leiste
     navLinks.forEach((a, k) => a.classList.toggle('on', k === nk));
     chapNow.innerHTML = navLinks[nk].innerHTML;
+    if (FOLGE) { const h = navLinks[nk].getAttribute('href'), hh = h === '#hausordnung' ? '#bewegung' : h; $$('.fg-leiste a').forEach((a) => { const an = a.getAttribute('href') === hh; a.classList.toggle('on', an); if (an) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); }); }
+  }
+  if (FOLGE) { // schmale Themen-Leiste (Handy): steht über den Lese-Kapiteln 02–04; am Startbild (dort sind die Felder), an der Tür-Bühne und an der Reise (ganzer Bildschirm) weicht sie
+    if (!fgLeisteEl) fgLeisteEl = [$('#koerper'), $('.door-sticky')];
+    const [ko, ds] = fgLeisteEl, dr = ds && document.documentElement.classList.contains('door-walk') ? ds.getBoundingClientRect() : null;
+    const buehne = dr && dr.top < VH * 0.12 && dr.bottom > VH * 0.6; // die Tür-Bühne steht fest und füllt den Bildschirm (Überschrift bzw. Raum-Karte direkt unter der Kopfleiste)
+    const an = scrollY > VH * 0.55 && !buehne && (!ko || ko.getBoundingClientRect().top > VH * 0.5);
+    if (an !== fgLeisteAn) { fgLeisteAn = an; document.documentElement.classList.toggle('fg-l', an); }
   }
 
   camera.position.copy(cam.pos); camera.lookAt(cam.target);
