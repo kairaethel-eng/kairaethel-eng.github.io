@@ -129,6 +129,10 @@ if (!reduced) {
 const scrollToY = (y) => (lenis ? lenis.scrollTo(y, { duration: 1.8 }) : scrollTo({ top: y }));
 $$('a[href^="#"]:not(.skip):not([data-termin]):not(.ego-contact)').forEach((a) => a.addEventListener('click', (e) => { // .skip: Browser-Sprung, damit der Fokus mitgeht (Durchsicht 7.11.)
   const id = a.getAttribute('href'), t = $(id); if (!t) return;
+  if (FOLGE && (id === '#start' || id === '#koerper' || id === '#achse')) { // Vorschau „Neue Reihenfolge“: das Kapitel der Figur steht oben (ruhig) oder unten (Reise) – der Sprung setzt es an seinen Ort
+    e.preventDefault(); kf.folgeGeh(id === '#start' ? 0 : 1, id === '#achse' ? () => kf.station(-1) : null);
+    try { history.replaceState(null, '', id === '#koerper' ? id : location.pathname + location.search); } catch (err) { /* z. B. file:// */ }
+    return; }
   if (TIPP && id === '#achse') { e.preventDefault(); scrollToY($('#start').getBoundingClientRect().top + scrollY); kf.station(-1); return; } // Probe „Tippen“: die Wirbelsäule ist eine Station der Figur
   e.preventDefault(); scrollToY((auftakt[t.id] || t).getBoundingClientRect().top + scrollY); // Kapitel-Link landet am Auftakt
   // 13.11. (T4): Fokus geht mit zum Ziel (Tastatur, Vorleseprogramme) und die Adresse merkt sich das Kapitel (Link teilen, neu laden)
@@ -178,6 +182,39 @@ const FUS4 = FUS && (new URLSearchParams(location.search).get('seg') === '4' || 
 // durch die Stationen; Kapitel 03 liegt als Station in der Figur (kapitel.js: TIPP). Baut auf ?seg=4 auf.
 const TIPP = FUS4 && (new URLSearchParams(location.search).get('tipp') === '1' || /^[12345]$/.test(new URLSearchParams(location.search).get('heim') || '')); if (TIPP) document.documentElement.classList.add('tipp');
 const FUSL = { x: 0, y: 0, s: 0, s0: 0, rot: 0, seg: -1, zk: 0, da: false }; if (FUS4) window.__fusl = FUSL; // Prüfhilfe
+// Vorschau „Neue Reihenfolge“ (?folge=1; Kai 19.12.2026, 18:09 und 18:35 „So bauen“): das Wichtige zuerst, die Reise zum Verweilen ans Ende.
+// Folge: Startbild (ein Bildschirm, ruhig) → 02 Zuhause „Warum Home of“ + Hausordnung → 03 Dach (Therapien) → 04 Tür (Kontakt) → 05 Körper
+// (die Behandlungs-Reise mit Gehirn, Wirbelsäule, Film, Nerven, Leitsatz). Es gibt nur EINE Bühne der Figur: das Kapitel #start liegt oben
+// im Platz #fgOben und zieht – solange es nicht im Bild ist – in den Platz #koerper am Ende um, sobald der näher kommt (kapitel.js: FOLGE).
+// Baut auf heim=5, glatt=1 und der Bedienung „Sie führen die Hand“ auf; alle Texte dieser Vorschau sind von Claude, nicht abgenommen.
+const FOLGE = TIPP && SGLATT && (() => { const q = new URLSearchParams(location.search); return q.get('folge') === '1' && q.get('heim') === '5' && q.get('hand') !== '0'; })();
+if (FOLGE) {
+  const st = $('#start'), main = $('main'), o = document.createElement('div'), u = document.createElement('section'), fuss = $('footer.foot');
+  o.id = 'fgOben'; o.className = 'fg-slot'; st.parentNode.insertBefore(o, st); o.appendChild(st);
+  u.id = 'koerper'; u.className = 'fg-slot'; u.setAttribute('aria-label', 'Einmal durch den Körper'); main.appendChild(u);
+  if (fuss) { const f = document.createElement('div'); f.className = 'fg-fuss'; main.appendChild(f); f.appendChild(fuss); } // die Fußzeile steht im Kapitel „Tür“ – sie gehört ans Seitenende
+  document.documentElement.classList.add('folge');
+  const nav = (h, no, name, sub) => { const a = $(`#chapters a[href="${h}"]`); if (a) a.innerHTML = `<i>${no}</i><span class="ct">${name}${sub ? `<small>${sub}</small>` : ''}</span>`; return a; };
+  nav('#start', '01', 'Ankommen', 'Physiotherapie'); nav('#bewegung', '02', 'Zuhause', 'Warum Home of'); nav('#dach', '03', 'Dach', 'Therapien &amp; Praxis'); nav('#tuer', '04', 'Tür', 'Kontakt &amp; Termin');
+  const ak = nav('#achse', '05', 'Körper', 'Zum Verweilen'); if (ak) { ak.setAttribute('href', '#koerper'); ak.parentNode.parentNode.appendChild(ak.parentNode); }
+  const sk = $('.skip'); if (sk) sk.setAttribute('href', '#fgOben');
+  // „Warum Home of“: die Zeile „Ein Zuhause für Ihren Körper.“ steht schon im Startbild – hier beantwortet die Überschrift die Frage nach dem Namen
+  const h2 = $('#m-title'), sub = $('#bewegung .statement-sub'), sign = $('#bewegung .sign');
+  if (h2) h2.innerHTML = 'Warum <em>Home of</em> Physiotherapy?';
+  if (sub) sub.textContent = 'Weil es ein Haus sein soll, in dem Sie ankommen, sich wohlfühlen und das ganze Spektrum der Physiotherapie unter einem Dach finden.';
+  // dritter Weg vom Startbild (PC: Knopf in der Reihe; Handy: der Link unter der Szene, kapitel.js)
+  { const acts = $('#start .hm-acts'), termin = acts && acts.querySelector('[data-termin]');
+    if (acts) { const k = document.createElement('a'); k.className = 'btn btn-ghost fg-k'; k.href = '#koerper'; k.textContent = 'Einmal durch den Körper';
+      k.addEventListener('click', (e) => { e.preventDefault(); kf.folgeGeh(1); }); acts.insertBefore(k, termin); } }
+  // Kai 19.12., 18:35: Besucher kommen überwiegend auf Empfehlung – wer so kommt, will wissen, wie es losgeht: kurzer Weg zu „Ihr erster Besuch“
+  { const ue = $('#bewegung .ueber'), ziel = $('#b-title');
+    if (ue && ziel) { ue.insertAdjacentHTML('afterend', '<p class="fg-weg"><a href="#b-title">Empfohlen worden? So läuft Ihr erster Besuch ab<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></a></p>');
+      $('#bewegung .fg-weg a').addEventListener('click', (e) => { e.preventDefault(); scrollToY(ziel.getBoundingClientRect().top + scrollY - VH * 0.2); if (!ziel.hasAttribute('tabindex')) ziel.setAttribute('tabindex', '-1'); ziel.focus({ preventScroll: true }); }); } }
+  // sichtbare Kapitel-Ziffern außerhalb der Auftakte
+  { const zif = (sel, no) => { const e = $(sel); if (e) e.textContent = no; }; zif('#allTitle i', '03'); zif('#terminSheet .kicker i', '04');
+    $$('dialog .kicker').forEach((k) => { if (/Achse/.test(k.textContent)) k.innerHTML = k.innerHTML.replace('03', '05').replace('Achse', 'Körper'); }); }
+  if (sign) sign.insertAdjacentHTML('afterend', '<p class="fg-leit"><span>Mein Leitsatz</span>Der Körper heilt sich selbst, <em>nicht ich.</em> Ich begleite ihn dabei.</p>');
+}
 // Ohne WebGL (oder wenn eine Bühne scheitert): Standbilder statt Partikel, Hinweise weg (A2, CSS html.no-gl)
 const noGl = () => { document.documentElement.classList.remove('seg-rows', 'seg-scan', 'seg-pc'); document.documentElement.classList.add('no-gl'); };
 // Handy-Wirbelsäule (nur hochkant mit WebGL; Handy quer oder ohne WebGL → Karte mit Volltext):
@@ -1354,6 +1391,7 @@ const axisNote = $('#achse .note'), dachSec = $('#dach'), dTitleEl = $('#d-title
 // die Kicker bleiben. Kapitelanfang für Formwechsel, Kopfleiste und Kapitel-Links ist die Oberkante des Auftakts (auTop).
 const AU_INFO = { bewegung: ['02', 'Bewegung', 'Über HOP'], achse: ['03', 'Achse', 'Wirbelsäule'], dach: ['04', 'Dach', 'Praxis &amp; Leistungen'], tuer: ['05', 'Tür', 'Kontakt &amp; Termin'] };
 if (FUS) delete AU_INFO.achse; // Fusion: Kapitel 03 gehört zu Kapitel 01 – kein eigener Auftakt
+if (FOLGE) { AU_INFO.bewegung = ['02', 'Zuhause', 'Warum Home of']; AU_INFO.dach = ['03', 'Dach', 'Therapien &amp; Praxis']; AU_INFO.tuer = ['04', 'Tür', 'Kontakt &amp; Termin']; AU_INFO.koerper = ['05', 'Körper', 'Zum Verweilen']; }
 const auftakt = {};
 {
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.3 });
@@ -2068,7 +2106,7 @@ const lh = initHouse({
   root: $('#lhRoot'), isPaused: () => paused, headLine: false,
   canDraw: () => !renderer || reduced || morphNow > 2.86, // erst zeichnen, wenn die Partikel an der Dachlinie angekommen sind
   onDialog: (open) => { if (open) lenis?.stop(); else lenis?.start(); },
-  goto: (h) => { const t = $(h); if (t) scrollToY((auftakt[t.id] || t).getBoundingClientRect().top + scrollY); },
+  goto: (h) => { if (FOLGE && (h === '#start' || h === '#koerper')) { kf.folgeGeh(h === '#start' ? 0 : 1); return; } const t = $(h); if (t) scrollToY((auftakt[t.id] || t).getBoundingClientRect().top + scrollY); },
 });
 // 21.11.2026 abends (Kai im Arbeitsblatt zum Entwurf haus-staub.html: „so in die Website übernehmen“): beim Raumwechsel zieht das Licht
 // als feiner Staub in den neuen Raum (eigene kleine Zeichenfläche im Haus, läuft nur während des Wechsels; house.js bleibt unberührt)
@@ -2520,6 +2558,7 @@ function tick() {
   const doorTop = door.getBoundingClientRect().top;
   let dim = isDesktop() ? smooth(vh * 0.95, vh * 0.1, doorTop) : smooth(vh * 1.6, vh * 0.7, doorTop); // 16.11.: Ausblenden zur Tür langsamer
   const dimMax = 1; // Kontakt: Partikel blenden ganz aus (Handy und PC)
+  if (FOLGE && fusZone) dim = 0; // Vorschau „Neue Reihenfolge“: die Reise steht hinter der Tür – an der Station „Wirbelsäule“ gehört die Wolke wieder der Figur
   if (!isDesktop()) {
     if (morphNow > 0.3 && morphNow < 1.6) dim = Math.max(dim, 0.55 * (1 - logoNow)); // Bewegungslinien leise hinter Text, die HOP-Kreise zur Hausordnung in voller Helligkeit
   }
@@ -2569,9 +2608,10 @@ function tick() {
   // Leiste (14.11. nachts): Einträge = Kapitel in Seitenreihenfolge (01, 02, §, 03, 04, 05); aktiv ist das Kapitel, das die Bildmitte erreicht hat
   let navIdx = 0;
   for (let i = 1; i < chapTop.length; i++) if (chapTop[i] - scrollY < VH * 0.5 && !(FUS && chapters[i] === axis)) navIdx = i;
+  if (FOLGE && auftakt.koerper && auftakt.koerper.getBoundingClientRect().top < VH * 0.5) navIdx = 99; // Vorschau „Neue Reihenfolge“: das letzte Kapitel ist der Platz der Reise
   if (navIdx !== chapShown) {
     chapShown = navIdx;
-    const nk = FUS ? navLinks.findIndex((a) => a.getAttribute('href') === '#' + chapters[navIdx].id) : navIdx; // Fusion: Kapitel stehen in anderer Reihenfolge als die Leiste
+    const nk = navIdx === 99 ? navLinks.findIndex((a) => a.getAttribute('href') === '#koerper') : FUS ? navLinks.findIndex((a) => a.getAttribute('href') === '#' + chapters[navIdx].id) : navIdx; // Fusion: Kapitel stehen in anderer Reihenfolge als die Leiste
     navLinks.forEach((a, k) => a.classList.toggle('on', k === nk));
     chapNow.innerHTML = navLinks[nk].innerHTML;
   }
@@ -2603,7 +2643,8 @@ const figurHeute = new URLSearchParams(location.search).get('figur') === 'heute'
 kf = initKopfFuss({ root: $('#start'), isPaused: () => paused, reduced, handover: true, stufe: 'echt', start: 'm', fus: FUS ? { mitte: $('#achse'), lage: FUS4 ? () => FUSL : null } : null, data: figurHeute ? null : () => loadEcht('m'),
   scrollTo: (y, sm) => (lenis ? lenis.scrollTo(y, sm ? { duration: 1.6 } : { immediate: true }) : window.scrollTo({ top: y, behavior: sm ? 'smooth' : 'auto' })) });
 window.__kf = kf; // Prüfhilfe: __kf.state(), __kf.go(u)
-if (TIPP && location.hash === '#achse') kf.onReady(() => { window.scrollTo(0, $('#start').getBoundingClientRect().top + scrollY); kf.station(-1, true); }); // geteilter Link auf Kapitel 03: zur Station statt zum geparkten Kapitel
+if (FOLGE && (location.hash === '#koerper' || location.hash === '#achse')) kf.onReady(() => kf.folgeGeh(1, location.hash === '#achse' ? () => kf.station(-1, true) : null, true)); // geteilter Link ans Ende: das Kapitel zieht um, dann dorthin
+else if (TIPP && location.hash === '#achse') kf.onReady(() => { window.scrollTo(0, $('#start').getBoundingClientRect().top + scrollY); kf.station(-1, true); }); // geteilter Link auf Kapitel 03: zur Station statt zum geparkten Kapitel
 // Form 0 der Hauptwolke = dieselben Punkte wie die Figur in Kapitel 01 (Übergabe deckungsgleich, gleicher Punktabstand) –
 // seit 23.11. erst, wenn die Bühne steht (Daten der echten Figur geladen oder Rückfall auf die Figur von heute)
 kf.onReady(() => { const cl = kf.cloud();

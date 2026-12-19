@@ -1,8 +1,13 @@
 # Labor – Entscheidungen & Merkliste
 
-Stand: 27.11.2026 · Arbeitsstand ist **Puls · Scan** (`test-4-puls-scan.html`, Vorschau `live/`). Regel: erst erörtern, Umsetzung nur nach Kais „Go“.
+Stand: 19.12.2026 · Arbeitsstand ist **Puls · Scan** (`test-4-puls-scan.html`, Vorschau `live/`). Regel: erst erörtern, Umsetzung nur nach Kais „Go“.
 Neueste Entscheidung oben. Überholte ganze Abschnitte (Figur plus, Tür-Entwurf A/C, Willkommenszeile, Porträt-Entwürfe, Zuhause, Hausbesuch, alte Offen-Listen) liegen in `archiv/ENTSCHEIDUNGEN-ueberholt.md`.
 **Achtung bei Abschnitten vor dem 22.11.:** Dort stehen gültige Merkregeln neben Überholtem. Überholt sind insbesondere: Tür C und Tür-Bühne „Hineingehen“ (ersetzt durch den Raum, 23.11.), „Figur plus“ und die gezeichnete Figur (ersetzt durch die echte Figur, 23.11.), „Grün nur im Logo“ (seit 22.11. auch Raumfarbe), „kein Rot an der Manuthera“ (seit 23.11. Verlauf Bernstein → Rot-Orange), Logo nach dem Original / groß am Start (Logo A bleibt), Partikel-Haus, Röntgenblick, Ego-Rundgang, Kapitel 05 „Licht“. Was `CLAUDE.md` sagt, hat Vorrang.
+
+## 19.12.2026 – Reihenfolge der Seite: das Wichtige zuerst, Verweilen am Ende (Kai, Vorschau `?folge=1`)
+- Kai: Besucher sollen die wichtigsten Themen sofort sehen (Warum Home of, Therapien, Kontakt); die großen Animationen laden am Ende zum Verweilen ein. Seine Besucher kommen überwiegend auf Empfehlung.
+- **Merkregel (mein Vorschlag, von Kai mit „So bauen“ angenommen, Abnahme der Vorschau offen):** Das Startbild bleibt als **ein** ruhiger Bildschirm (Szene + Klartext + drei Wege); alles, was man durchlaufen muss, steht am Ende. „Termin“ ist von überall erreichbar. Wer auf Empfehlung kommt, sucht zuerst den Menschen und den Ablauf: Porträt, Haltung und „Ihr erster Besuch“ gehören nach vorn bzw. sind von dort verlinkt.
+- Texte bleiben bei „Physiotherapie“ und dem, was Kai schon freigegeben hat; keine neuen Versprechen (HWG).
 
 ## 27.11.2026, 3 Uhr – Vorbild aus der Praxis: Aquarell-Anatomie (Kai)
 - Kai schickt ein Foto der Bilder, die in der Praxis hängen (Anatomie als Tuschezeichnung mit Aquarell, kräftig bunt, Farbspritzer), und fragt, ob daraus etwas fürs Gehirn wird. **Merkregel:** Was in der Praxis hängt, ist Kais Geschmack und zugleich Wiedererkennung für Patienten – solche Vorbilder schlagen jede Stilidee von außen. Nur die Machart übernehmen (Farben, Tusche, Spritzer), nie ein Motiv der Drucke nachbauen.

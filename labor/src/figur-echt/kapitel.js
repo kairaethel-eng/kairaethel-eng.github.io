@@ -201,6 +201,12 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   let BT = [];
   const HS = { st: null, t: -1, an: 0, ziel: 1, par: 0, lx: -1, ly: -1, knopf: null, vor: false, hell: null, raum: 1, fig: 1 };
   const TIPP = FUS4 && (Q.get('tipp') === '1' || HEIM);
+  // Vorschau „Neue Reihenfolge“ (?folge=1; Kai 19.12.2026, 18:35: „So bauen“): das Kapitel steht oben als ruhiges Startbild (FG.ort 0: keine
+  // Leuchtpunkte, Knopf „Einmal durch den Körper“) und zieht ans Seitenende in den Platz #koerper um (FG.ort 1: die Reise mit „Sie führen
+  // die Hand“), sobald der näher kommt – immer nur, solange es nicht im Bild ist, oder hinter einer kurzen Blende (fgGeh). Die Plätze legt
+  // der Gastgeber an (main.js: FOLGE); es bleibt bei EINER Bühne und einem Grafik-Kontext.
+  const FG = { ort: 0, oben: root.parentNode, unten: document.getElementById('koerper'), bl: null, blT: 0, el: null, tx: null };
+  const FOLGE = HAND && TIPP && Q.get('folge') === '1' && !!FG.unten && !!FG.oben && FG.oben.id === 'fgOben';
   const HM = { svg: null, los: null, k: -1, an: false, g: null }, HM_DACH = 0.2; // HM_DACH: Firsthöhe je Hausbreite
   const TP = { st: 0, u0: 0, u1: 0, ut: 0, ud: 0, a: 1, a0: 1, a1: 1, at: 0, ad: 0, t: 0, out: 0, mk: 0, zone: false, top: null, los: 0 };
   let TP_ST = [], TP_SP = -1;
@@ -836,10 +842,10 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
       tpJetzt = bar.querySelector('.tb-jetzt'); tpSeg = [...bar.querySelectorAll(HAND ? '.tb-st .tb-b' : '.tb-st span')]; tpZur = bar.querySelector('.tb-zur'); tpWei = bar.querySelector('.tb-wei');
       const kennt = () => { if (SZ.tipp || (HAND && SZ.i < 2)) return; SZ.tipp = true; root.classList.add('sy-kennt'); root.classList.remove('sy-hin-an'); try { sessionStorage.setItem(HAND ? 'hop-hand' : 'hop-story', '1'); } catch (e) { /* ohne Speicher erscheint der Hinweis wieder */ } };
       // Geste am Startbild: die Hand des Therapeuten geht an die getippte Stelle (Kopf, Rücken), dann wechselt das Bild. Arm und Herz: er hält den Arm schon bzw. lässt los (Schlussbild)
-      handGeh = (ziel, art) => { PT.want = 0; kennt(); if (SZ.bl || HDG.art) return;
+      handGeh = (ziel, art) => { if (FOLGE && !FG.ort) return; PT.want = 0; kennt(); if (SZ.bl || HDG.art) return;
         if (SZ.i === 0 && SZ.m === 0 && SZ.w >= 1 && !still() && TS.st && (art === 'kopf' || art === 'rueck')) { HDG.art = art; HDG.ziel = ziel; HDG.t = 0; HDG.fest = false; dirty = true; return; }
         btGo(ziel); };
-      const weiter = () => (SZ.i === BT.length - 1 ? (HAND ? null : scrollTo(trackTop() + root.offsetHeight, !still())) : HAND && SZ.i === 0 ? handGeh(1, 'kopf') : btGo(SZ.i + 1)), zurueck = () => btGo(SZ.i - 1);
+      const weiter = () => (FOLGE && !FG.ort ? null : SZ.i === BT.length - 1 ? (HAND ? null : scrollTo(trackTop() + root.offsetHeight, !still())) : HAND && SZ.i === 0 ? handGeh(1, 'kopf') : btGo(SZ.i + 1)), zurueck = () => (FOLGE && !FG.ort ? null : btGo(SZ.i - 1));
       if (HAND) {
         bar.querySelector('.tb-heim').addEventListener('click', () => { PT.want = 0; btGo(0); });
         tpSeg.forEach((e, k) => e.addEventListener('click', () => { PT.want = 0; kennt(); if (SZ.i === 0 && k === 0) handGeh(1, 'kopf'); else btGo(k + 1); }));
@@ -873,7 +879,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
       hin.textContent = HAND ? (finePointer ? 'Klicken Sie den Leuchtpunkt an oder nutzen Sie die Pfeiltasten.' : 'Tippen Sie den Leuchtpunkt an oder wischen Sie zur Seite.') : finePointer ? 'Klicken Sie rechts für weiter, links für zurück. Gedrückt halten pausiert.' : 'Tippen Sie rechts für weiter, links für zurück. Halten pausiert.';
       stage.appendChild(hin);
       addEventListener('keydown', (e) => { // Pfeiltasten, solange die Bühne im Bild ist und nichts anderes die Tasten braucht
-        if ((e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || e.altKey || e.ctrlKey || e.metaKey || (SZ.i === 0 && !(HAND && e.key === 'ArrowRight')) || TP.out > 0.4) return;
+        if ((e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || e.altKey || e.ctrlKey || e.metaKey || (SZ.i === 0 && !(HAND && e.key === 'ArrowRight')) || TP.out > 0.4 || (FOLGE && !FG.ort)) return;
         const a = document.activeElement; if (a && a !== document.body && !bar.contains(a) && !a.classList.contains('sy-zone') && !a.classList.contains('sy-lp')) return;
         e.preventDefault(); kennt(); if (e.key === 'ArrowRight') weiter(); else zurueck();
       });
@@ -955,9 +961,16 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     }
     const b = document.createElement('button'); b.type = 'button'; b.className = 'hm-los';
     b.innerHTML = '<span>Einmal durch den Körper</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>';
+    if (FOLGE) { // zwei Fassungen des Starttexts: oben das Startbild der Seite, unten der Einstieg in die Reise
+      const t = sub && sub.firstElementChild && sub.firstElementChild.tagName === 'SPAN' ? sub.firstElementChild : null;
+      FG.el = { kick, h1, sub: t, los: b };
+      FG.tx = [{ kick: kick ? kick.textContent : '', h1: h1 ? h1.innerHTML : '', sub: t ? t.innerHTML : '', los: b.innerHTML },
+        { kick: 'Von Kopf bis Fuß', h1: 'Einmal durch <em>den Körper.</em>', sub: 'Gehirn, Wirbelsäule, Nerven. <span class="hm-lang">Und zum Schluss mein Leitsatz.</span>', los: `<span>${finePointer ? 'Klicken' : 'Tippen'} Sie an, was Sie interessiert</span>` }];
+      root.classList.add('fg-an');
+    } else
     if (HAND) { b.innerHTML = `<span>${finePointer ? 'Klicken' : 'Tippen'} Sie an, was Sie interessiert</span>`; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); } // nur Hinweis: die Leuchtpunkte selbst sind die Knöpfe
     // Die Maus ruht nach dem Klick über der Figur: die Lupe blendet aus, bis sich die Maus wieder bewegt (sonst steht sie am Gehirn als heller Fleck)
-    b.addEventListener('click', () => { PT.want = 0; if (HAND) handGeh(1, 'kopf'); else if (HEIM5) btGo(1); else tpGo(1); }); stage.appendChild(b); HM.los = b;
+    b.addEventListener('click', () => { PT.want = 0; if (FOLGE && !FG.ort) { fgGeh(1); return; } if (HAND) handGeh(1, 'kopf'); else if (HEIM5) btGo(1); else tpGo(1); }); stage.appendChild(b); HM.los = b;
     if (HM.svg) setTimeout(() => { HM.svg.classList.add('is-on'); HM.an = true; }, still() ? 0 : 700);
     if (HEIM2) { // die Lampe lässt sich antippen: Licht aus (Mondlicht) und wieder an – der Knopf liegt unsichtbar über der Lampe und wandert mit ihr
       const k = document.createElement('button'); k.type = 'button'; k.className = 'hm-lampe-k'; k.setAttribute('aria-label', 'Licht im Haus aus- und einschalten'); k.setAttribute('aria-pressed', 'true');
@@ -990,16 +1003,45 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     if (d && typeof d.then === 'function') d.then(finish, (e) => { console.error(e); finish(null); }); else finish(d); }
 
   // ---------- Bild für Bild (vom Gastgeber aufgerufen) ----------
+  // ---- Vorschau „Neue Reihenfolge“: Umzug des Kapitels zwischen den beiden Plätzen ----
+  function fgText() { // Starttext und Knopf unter der Szene je Platz
+    if (!FG.el) return; const T = FG.tx[FG.ort], E = FG.el;
+    if (E.kick) E.kick.textContent = T.kick; if (E.h1) { E.h1.innerHTML = T.h1; if (FG.ort) { E.h1.setAttribute('role', 'heading'); E.h1.setAttribute('aria-level', '2'); } else { E.h1.removeAttribute('role'); E.h1.removeAttribute('aria-level'); } }
+    if (E.sub) E.sub.innerHTML = T.sub;
+    E.los.innerHTML = T.los; if (FG.ort) { E.los.tabIndex = -1; E.los.setAttribute('aria-hidden', 'true'); } else { E.los.removeAttribute('tabindex'); E.los.removeAttribute('aria-hidden'); }
+  }
+  function fgSetz(ort) {
+    if (!FOLGE || FG.ort === ort) return; FG.ort = ort;
+    (ort ? FG.unten : FG.oben).appendChild(root); root.classList.toggle('fg-reise', !!ort);
+    if (SZ.i !== 0 || SZ.m !== 0 || SZ.bl) { SZ.bl = null; SZ.op = 1; SZ.zk = 0; btGo(0, true); } // an beiden Plätzen beginnt das Kapitel mit dem Startbild
+    HDG.art = ''; HDG.kopf = HDG.rueck = 0; HDG.fest = false; PT.want = 0;
+    fgText(); TP.mk = 1; H = 0; dirty = true;
+  }
+  function fgNah() { // der Platz, der näher kommt, holt das Kapitel – nur wenn der andere weit weg ist (das Kapitel ist dann sicher nicht im Bild)
+    if (FG.blT) return; const vh = innerHeight, o = FG.oben.getBoundingClientRect(), u = FG.unten.getBoundingClientRect();
+    if (FG.ort === 0 && u.top < vh * 2.2 && o.bottom < -vh * 0.6) fgSetz(1);
+    else if (FG.ort === 1 && o.bottom > -vh * 1.4 && u.top > vh * 1.6) fgSetz(0);
+  }
+  function fgGeh(ort, fn, sofort) { // Sprung an einen Platz (Knopf am Startbild, Kopfleiste, geteilter Link): kurze Blende statt einer Fahrt über die ganze Seite
+    if (!FOLGE) return;
+    const r = root.getBoundingClientRect(), tun = () => { fgSetz(ort); scrollTo((ort ? FG.unten : FG.oben).getBoundingClientRect().top + scrollY, false); if (fn) fn(); };
+    if (FG.ort === ort && r.top < innerHeight * 0.9 && r.bottom > innerHeight * 0.1) { scrollTo(r.top + scrollY, !still()); if (fn) fn(); return; } // schon dort: nur ausrichten
+    if (sofort || still() || !FG.bl) { tun(); return; }
+    if (FG.blT) return;
+    FG.bl.classList.add('an'); FG.blT = setTimeout(() => { tun(); FG.blT = setTimeout(() => { FG.bl.classList.remove('an'); FG.blT = 0; }, 160); }, 300);
+  }
+  if (FOLGE) { FG.bl = document.createElement('div'); FG.bl.className = 'fg-blende'; FG.bl.setAttribute('aria-hidden', 'true'); document.body.appendChild(FG.bl); fgText(); }
   let lastT = performance.now(), lastTipKey = '', lastOn = '', hk = 0, stageTop = 0, lastLineO = '', hkF = 0, fusTeil = 0, fusNah = false, fusAus = false, fusMaske = '';
   function update(now) {
     const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000)); lastT = now;
+    if (FOLGE) fgNah();
     const r = root.getBoundingClientRect();
     stageTop = r.top > 0 ? r.top : Math.min(0, r.bottom - (H || innerHeight)); // Lage der klebenden Bühne (für die Übergabe an Puls)
     if (r.bottom < -50 || r.top > innerHeight + 50) { // Bühne nicht im Bild: ruht
       hand.classList.remove('on'); raum(1); if (scheinAn) { schein.style.display = 'none'; scheinAn = false; }
       // liegt die Bühne über dem Fenster, ist sie fertig übergeben (18.11.: seit dem Kapitel-Auftakt grenzt Kapitel 02 nicht mehr
       // direkt an – nach einem Sprung blieb hk sonst bei 0 stehen und die Punktwolke der Seite unsichtbar)
-      if (r.bottom < -50) { hk = 1; if (TIPP) TP.mk = 1; else { S.u = S.us = U_LEN; S.txt = S.txtWant = 1; S.weg = 1; } } // Probe „Tippen“: die Station bleibt, wie sie ist
+      if (r.bottom < -50 || (FOLGE && FG.ort)) { hk = 1; if (TIPP) TP.mk = 1; else { S.u = S.us = U_LEN; S.txt = S.txtWant = 1; S.weg = 1; } } // Probe „Tippen“: die Station bleibt, wie sie ist
       if (FUS) { hkF = 0; fusNah = false; fusTeil = r.bottom < -50 ? 2 : 0; }
       return;
     }
@@ -1033,7 +1075,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     if (FUS) { // zwei Strecken: bis Kapitel 03 hereinkommt · Halt, solange es darüber läuft · weiter, sobald sein Ende die Bildmitte verlässt
       const b0 = H * FUS_REST; let aT, aB; // Ober- und Unterkante von Kapitel 03 in der Bühne
       if (TIPP) { // die Uhr treibt: Fahrt und Lage von Kapitel 03
-        TP.t = now / 1000; TP.out = clamp(-r.top / H);
+        TP.t = now / 1000; TP.out = clamp((FOLGE && FG.ort ? Math.abs(r.top) : -r.top) / H); // Vorschau „Neue Reihenfolge“: am Seitenende kommt das Kapitel von unten herein – „hinaus“ zählt dort in beide Richtungen
         TP.a = lerp(TP.a0, TP.a1, sl || TP.ad <= 0 ? 1 : easeIO(clamp((TP.t - TP.at) / TP.ad))); S.u = TP.u1;
         aT = Math.abs(TP.a) > 0.9995 ? Math.sign(TP.a) * 3 * H : TP.a * H; aB = aT + H; // geparkt: weit außerhalb (das Kapitel schneidet ab)
         const tp = aT.toFixed(1); if (tp !== TP.top) { TP.top = tp; fus.mitte.style.top = tp + 'px'; }
@@ -1175,7 +1217,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     hk = smooth(U_LEN - 0.35, U_LEN - 0.05, u);
     if (TIPP) { // Übergabe an die Seite: nicht mehr am Ende der Strecke, sondern wenn das Kapitel hinausscrollt (out 0 → 1). Am Leitsatz wie bisher
       // (Satz → Linien von Kapitel 02, am Scrollweg); an jeder anderen Station scrollt die Bühne einfach hinaus, die Linien blenden danach ein.
-      const o = TP.out, amSatz = TP.st === TP_ST.length - 1 && S.txt > 0.98, zone = hkF > 0.5 && o <= 0.93;
+      const o = TP.out, amSatz = !(FOLGE && FG.ort) && TP.st === TP_ST.length - 1 && S.txt > 0.98, zone = hkF > 0.5 && o <= 0.93; // am Seitenende gibt es keine Übergabe des Satzes an Kapitel 02
       hk = amSatz ? smooth(0.04, 0.3, o) : 0;
       if (zone !== TP.zone) { TP.zone = zone; if (!zone) TP.mk = 0; }
       const ziel = zone ? 1 : amSatz ? hk : o > 0.85 ? 1 : 0;
@@ -1464,7 +1506,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
       const steht = !SZ.bl && SZ.op > 0.98 && SZ.w >= 1 && TP.out < 0.4 && jetzt > TP.ut + TP.ud + 0.2 && jetzt > TP.at + TP.ad;
       if (!steht || !TS.st) { /* unterwegs: keine Punkte */ }
       else if (SZ.i === 0) { // Startbild: vier Stellen; es pulsiert das erste Thema, das noch nicht besucht wurde
-        if (SZ.m === 0 && heroA > 0.98 && !HDG.art && !HDG.fest && HDG.kopf + HDG.rueck < 0.01 && (paused || sl || TS.t > 4.4) && thPose) {
+        if (!(FOLGE && !FG.ort) && SZ.m === 0 && heroA > 0.98 && !HDG.art && !HDG.fest && HDG.kopf + HDG.rueck < 0.01 && (paused || sl || TS.t > 4.4) && thPose) {
           const iB = BT.findIndex((q) => q.m === 2), iN = BT.findIndex((q) => q.st !== undefined && TP_ST[q.st].g === 3), iL = BT.length - 1, war = (a, b) => { for (let q = a; q <= b; q++) if (HDG.war.has(q)) return true; return false; }, puls = [[1, iB - 1], [iB, iB + 1], [iN, iN], [iL, iL]].find((q) => !war(q[0], q[1]));
           P.push({ n: 'Gehirn', ziel: 1, art: 'kopf', p: [2, 187, 14], un: !desk, li: desk }, { n: 'Rücken', ziel: iB, art: 'rueck', p: [0, 62, 27] },
             { n: 'Nerven', ziel: iN, art: 'arm', p: stellePunkt([-(GEL.E[0] - 3), GEL.E[1] + 24, GEL.E[2] + 12], thPose), li: true }, { n: 'Leitsatz', ziel: iL, art: 'herz', p: [-11, 126, 24] });
@@ -1525,7 +1567,8 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     hausZeit: (t) => { HS.t = Math.max(0, t); HS.fix = t >= 0; dirty = true; }, // nur zum Prüfen: Zeit des Startbilds 2 festhalten (t < 0 = läuft weiter)
     state: () => ({ th: HEIM3 ? { t: +TS.t.toFixed(2), k: +TS.k.toFixed(2), auf: +TS.auf.toFixed(2), bau: +TS.bau.toFixed(2), n: TS.st ? TS.st.count : 0, hy: TS.hy == null ? null : +TS.hy.toFixed(1), hh: +FSG.hh.toFixed(2), sk: +TS.sk.toFixed(2) } : null, haus: HEIM2 ? { t: +HS.t.toFixed(2), an: +HS.an.toFixed(2), ziel: HS.ziel, n: HS.st ? HS.st.count : 0 } : null, stil: mode, mix: +mixK.toFixed(2), kino: +kinoK.toFixed(2), echt, buildMs, sp: +SP.toFixed(2), ptr: +PT.k.toFixed(2), u: +S.u.toFixed(3), us: +S.us.toFixed(3), tip: +S.tip.toFixed(1), cur: S.cur, idle: +S.idle.toFixed(1), act: S.act.map((x) => +x.toFixed(2)), auto: S.auto.map((x) => +x.toFixed(2)), sol: S.sol.map((x) => +x.toFixed(2)), rest: S.rest.map((x) => +x.toFixed(2)), done: S.done.slice(), gl: !!st, n: pts.count, still: still(), handK: +hk.toFixed(2), txt: +S.txt.toFixed(2), satz: SATZ.n, view: S.view && { s: +S.view.s.toFixed(2), ax: Math.round(S.view.ax), ay: Math.round(S.view.ay) } }),
     go: (u) => (TIPP ? tpGo(TP_ST.reduce((b, z, i) => (Math.abs(z.u - u) < Math.abs(TP_ST[b].u - u) ? i : b), 0), true) : scrollTo(trackTop() + yVonU(u), false)),
-    station: (i, sofort) => { if (TIPP) tpGo(i < 0 ? TP_SP : i, sofort); }, tipp: () => (TIPP ? { st: TP.st, a: +TP.a.toFixed(3), out: +TP.out.toFixed(2), mk: +TP.mk.toFixed(2), n: TP_ST.length } : null), // Probe „Tippen“: Station anfahren (−1 = Wirbelsäule) · Zustand
+    folge: () => (FOLGE ? { ort: FG.ort, blende: !!FG.blT } : null), folgeGeh: (ort, fn, sofort) => fgGeh(ort, fn, sofort), // Vorschau „Neue Reihenfolge“: Platz des Kapitels (0 oben, 1 am Seitenende) · Sprung dorthin
+    station: (i, sofort) => { if (HEIM5 && BT.length) { const k = BT.findIndex((q) => q.st === (i < 0 ? TP_SP : i)); if (k >= 0) { if (k !== SZ.i) btGo(k, sofort); return; } } if (TIPP) tpGo(i < 0 ? TP_SP : i, sofort); }, tipp: () => (TIPP ? { st: TP.st, a: +TP.a.toFixed(3), out: +TP.out.toFixed(2), mk: +TP.mk.toFixed(2), n: TP_ST.length } : null), // Probe „Tippen“: Station anfahren (−1 = Wirbelsäule) · Zustand
     tafel: () => TF, // Prüfhilfe: Zustand der Tafel (Auftritt, Kamerafahrt)
     ring: (i) => ringPx[i].map((x) => Math.round(x)),
     plan: () => ({ hirn: HIRN, arr: ARR.slice(), leave: LEAVE.slice(), end: U_END }), // für den Prüfstand: Halte je Fassung
