@@ -357,6 +357,7 @@ html.haus .auftakt-blk[data-for="koerper"]{--cc:#5AA2D6}
 .fg-th a.an .fg-z{opacity:1}
 @media (max-width:920px){.fg-z{right:.4375rem;top:.6875rem;width:1.0625rem;height:1.0625rem;stroke-width:1.5}}
 @media (prefers-reduced-motion:reduce){html.haus .fg-th a::before{transition:none}}
+@media (min-width:921px){.kf.gh-an:not(.fg-reise) .kf-hero{left:52.5vw;width:min(40rem,41vw)}}
 @media print{.gh-t{display:none}}
 /* Entwurf „Das Haus ordnet“, Etappe 2 „Ein Blick je Thema“ (html.blick, nur mit ?haus=1; Aufbau am Ende von main.js): Kapitel 03 zeigt zwölf
    Felder unter der Dachlinie. Liste, Manuthera und Stoßwelle liegen in Blättern (dialog.blatt, baut auf .sheet auf: PC rechts, Handy von unten;
@@ -415,7 +416,7 @@ html.blick .blatt .manu,html.blick .blatt .sw{padding-top:0}
   dialog.bl-ther{height:min(37.5rem,calc(100% - 2.5rem))}
   html.blick dialog.blatt .serv-stage{height:min(11rem,26svh)}
   .blatt .ix-body p{font-size:1rem}
-  .bl-gross .sheet-in{padding-top:3.25rem}
+  .bl-gross .sheet-in{padding-top:4.25rem}
   .bk-satz{font-size:.9375rem}
   html.blick .roof-grid .roof-head .lead{margin-top:2.5rem}
 }

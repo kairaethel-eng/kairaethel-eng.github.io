@@ -385,8 +385,9 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     } else if (HEIM3) { // Startbild 3: Figur und Therapeut als Paar – die Szene (TH_MASS, Körper-Einheiten um die Körpermitte der Figur) füllt den freien Raum
       const knopf = FOLGE && !FG.ort ? 10 : desk ? 60 : 46, h1 = $('h1', heroEl), sub = $('.kf-sub', heroEl); // Vorschau „Neue Reihenfolge“, Startbild: kein Link unter der Szene – sie steht mittig im freien Raum
       const hT = topMode ? heroEl.offsetTop + h1.offsetTop + h1.offsetHeight + 6 : topH + 26, hB = topMode ? heroEl.offsetTop + sub.offsetTop - 6 : H * 0.972;
-      const cx = desk ? W * 0.235 : W / 2, maxW = desk ? Math.min(2 * (cx - 14), W * (HAUS && !GHS.aus && !FG.ort ? 0.4 : 0.43)) : W - 10; // Entwurf „Haus“ am PC: etwas schmaler, rechts steht der Text
-      const ghDa = HAUS && !GHS.aus && !FG.ort, MS = ghDa ? GH_MASS : HEIM4 ? SITZ_MASS : TH_MASS, frei = Math.max(170, hB - hT - knopf), breit = MS.links + MS.rechts, hoch = MS.oben + MS.unten; // Entwurf „Haus“: am oberen Platz gibt das Haus die Maße vor
+      const ghDa = HAUS && !GHS.aus && !FG.ort; // Entwurf „Haus“: am oberen Platz gibt das Haus die Maße vor
+      const cx = desk ? W * (ghDa ? 0.262 : 0.235) : W / 2, maxW = desk ? Math.min(2 * (cx - 14), W * (ghDa ? 0.455 : 0.43)) : W - 10; // Entwurf „Haus“ am PC: das Haus bekommt knapp die halbe Breite, der Text rückt nach rechts (fein.css: .gh-an … .kf-hero)
+      const MS = ghDa ? GH_MASS : HEIM4 ? SITZ_MASS : TH_MASS, frei = Math.max(170, hB - hT - knopf), breit = MS.links + MS.rechts, hoch = MS.oben + MS.unten;
       const sH = Math.min(maxW / breit, frei / hoch), top = hT + (frei - hoch * sH) / 2;
       V.A = { fx: (MS.rechts - MS.links) / 2, fy: 0, s: sH, ax: cx, ay: top + MS.oben * sH };
       if (HAUS) { // antippbare Teile des Hauses: Flächen über Dach, Fenster, Tür und Figur (Blick des Sitzbilds)
@@ -1467,7 +1468,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     const full = S.tip >= SOLE - 0.3;
     tips.forEach((g, k) => {
       const p = tipPts[k];
-      if (!p || full || (HIRN && u > 0.25) || (HEIM4 && TS.st && !paused && TS.t < 2.7) || liegt || szEnd || (HEIM5 && SZ.w < 1)) { g.setAttribute('visibility', 'hidden'); return; } // Etappe 2: der Punkt am Scheitel wartet, bis sie sitzt
+      if (!p || full || (HIRN && u > 0.25) || (HEIM4 && TS.st && !paused && TS.t < 2.7) || liegt || szEnd || (HEIM5 && SZ.w < 1) || (HAUS && !GHS.aus && !FG.ort)) { g.setAttribute('visibility', 'hidden'); return; } // Etappe 2: der Punkt am Scheitel wartet, bis sie sitzt · Entwurf „Haus“: im Startbild pulsiert nichts am Scheitel (dort führt er nirgends hin; an der Reise am Seitenende bleibt er)
       const [x, y] = toS(p[0], p[1]);
       g.setAttribute('visibility', 'visible'); g.setAttribute('transform', `translate(${fmt(x)} ${fmt(y)})`);
     });
