@@ -206,14 +206,34 @@ if (FOLGE) {
   // das Startbild ist das Inhaltsverzeichnis – unter der Szene vier nummerierte Felder statt der Knöpfe (Termin steht in der Kopfleiste);
   // am Handy bleiben dieselben vier danach als schmale Leiste unter der Kopfleiste stehen (.fg-leiste, Sichtbarkeit im Takt weiter unten).
   const FG_TH = [['#bewegung', '02', 'Zuhause'], ['#dach', '03', 'Therapien'], ['#tuer', '04', 'Kontakt'], ['#koerper', '05', 'Körper']];
-  const fgGeh = (e) => { const id = e.currentTarget.getAttribute('href'), t = $(id); if (!t) return; e.preventDefault();
+  const fgZiel = (id, e) => { const t = $(id); if (!t) return; e.preventDefault();
     if (id === '#koerper') kf.folgeGeh(1); else { scrollToY((auftakt[t.id] || t).getBoundingClientRect().top + scrollY); if (!t.hasAttribute('tabindex')) t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); }
     try { history.replaceState(null, '', id); } catch (err) { /* z. B. file:// */ } };
+  const fgGeh = (e) => fgZiel(e.currentTarget.getAttribute('href'), e);
   const fgListe = (cls, label) => { const n = document.createElement('nav'); n.className = cls; n.setAttribute('aria-label', label);
     n.innerHTML = '<ol>' + FG_TH.map(([h, no, name]) => `<li><a href="${h}"><i>${no}</i> <span>${name}</span></a></li>`).join('') + '</ol>';
     n.querySelectorAll('a').forEach((x) => x.addEventListener('click', fgGeh)); return n; };
   { const acts = $('#start .hm-acts'); if (acts) acts.parentNode.insertBefore(fgListe('fg-th', 'Themen der Seite'), acts.nextSibling); }
   { const tn = $('#top'); if (tn) tn.appendChild(fgListe('fg-leiste', 'Themen der Seite, Kurzleiste')); }
+  // Entwurf „Das Haus ordnet, der Körper führt“ (?haus=1; Kai 20.12.2026, 9:13: „go für deine letzte Idee … als eigenen Entwurf“): im Startbild
+  // steht um die Behandlung ein Haus aus Glas und Licht (kapitel.js: HAUS, glashaus.js). Feld und Hausteil gehören zusammen – wer das eine
+  // berührt, sieht das andere leuchten; die Teile selbst sind antippbar (.gh-t) und führen zum selben Ziel. Ohne den Schalter bleibt die Vorschau gleich.
+  if (new URLSearchParams(location.search).get('haus') === '1') {
+    document.documentElement.classList.add('haus');
+    const TEIL = { '#dach': 1, '#bewegung': 2, '#tuer': 3, '#koerper': 4 }, zeig = (n) => { if (kf && kf.hausTeil) kf.hausTeil(n); };
+    // jedes Feld trägt das Zeichen seines Hausteils (Fenster, Dach, Tür, Figur) – so bleibt die Zuordnung auch ohne Bewegung lesbar
+    const ZEICHEN = { '#bewegung': '<path d="M5.5 4.5h13v15h-13zM12 4.5v15M5.5 12h13"/>', '#dach': '<path d="M2.5 14.5 12 6.5l9.5 8"/><path d="M6.5 15.5 12 10.9l5.5 4.6"/>',
+      '#tuer': '<path d="M7.5 20.5v-16h9v16M4.5 20.5h15"/><path d="M13.6 12.6h.01"/>', '#koerper': '<circle cx="12" cy="5" r="2.1"/><path d="M12 8v6.6M8 10.6l4-1.5 4 1.5M12 14.6l-2.4 6M12 14.6l2.4 6"/>' };
+    $$('#start .fg-th a').forEach((a) => { const z = ZEICHEN[a.getAttribute('href')]; if (z) a.insertAdjacentHTML('beforeend', `<svg class="fg-z" viewBox="0 0 24 24" aria-hidden="true">${z}</svg>`); });
+    let tm = 0; const kurz = (n) => { zeig(n); clearTimeout(tm); tm = setTimeout(() => zeig(0), 1700); }; // nach dem Tippen leuchtet das Teil noch kurz, während die Seite losfährt
+    $$('#start .fg-th a').forEach((a) => { const n = TEIL[a.getAttribute('href')];
+      a.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { clearTimeout(tm); zeig(n); } }); a.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') zeig(0); });
+      a.addEventListener('focus', () => { clearTimeout(tm); zeig(n); }); a.addEventListener('blur', () => zeig(0)); a.addEventListener('click', () => kurz(n)); });
+    const teilVon = (e) => (e.target && e.target.closest ? e.target.closest('.gh-t') : null);
+    st.addEventListener('pointerover', (e) => { const a = teilVon(e); if (a && e.pointerType === 'mouse') { clearTimeout(tm); zeig(+a.dataset.teil); } });
+    st.addEventListener('pointerout', (e) => { const a = teilVon(e); if (a && e.pointerType === 'mouse' && !(e.relatedTarget && a.contains(e.relatedTarget))) zeig(0); });
+    st.addEventListener('click', (e) => { const a = teilVon(e); if (a) { kurz(+a.dataset.teil); fgZiel(a.getAttribute('href'), e); } });
+  }
   // Kai 19.12., 18:35: Besucher kommen überwiegend auf Empfehlung – wer so kommt, will wissen, wie es losgeht: kurzer Weg zu „Ihr erster Besuch“
   { const ue = $('#bewegung .ueber'), ziel = $('#b-title');
     if (ue && ziel) { ue.parentNode.insertAdjacentHTML('beforeend', '<p class="fg-weg"><a href="#b-title">Empfohlen worden? So läuft Ihr erster Besuch ab<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></a></p>');

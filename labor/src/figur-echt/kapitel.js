@@ -41,6 +41,7 @@ import { hausStage, HAUS_MASS, HAUS_LAMPE } from './haus.js';
 import { handPosen, schlussPosen, lagePosen, LAGE, therapeutStage, TH_MASS, SITZ, SITZ_MASS, posen, rueckenZ } from './therapeut.js';
 import { GEL, stellePunkt } from './pose.js';
 import { hirnGlattStage } from './hirnglatt.js';
+import { glashausStage, GH_MASS, GH_ORTE, ghBild } from './glashaus.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -207,6 +208,18 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
   // der Gastgeber an (main.js: FOLGE); es bleibt bei EINER Bühne und einem Grafik-Kontext.
   const FG = { ort: 0, oben: root.parentNode, unten: document.getElementById('koerper'), bl: null, blT: 0, el: null, tx: null };
   const FOLGE = HAND && TIPP && Q.get('folge') === '1' && !!FG.unten && !!FG.oben && FG.oben.id === 'fgOben';
+  // Entwurf „Das Haus ordnet, der Körper führt“ (?haus=1; Kai 20.12.2026, 9:13: „go für deine letzte Idee … als eigenen Entwurf“): im Startbild
+  // der Vorschau steht um die Behandlung ein Haus aus Glas und Licht (glashaus.js). Seine Teile führen zu den vier Themen: Fenster → 02
+  // Zuhause, Dach → 03 Therapien, Tür → 04 Kontakt, Figur → 05 Körper. Nur am oberen Platz (FG.ort 0); die Reise am Seitenende bleibt, wie sie ist.
+  const HAUS = FOLGE && Q.get('haus') === '1';
+  const GHS = { st: null, aus: false, teil: 0, zeig: 0, k: 0, el: [], auto: HAUS ? 1 : 0, tm: 0 };
+  const GH_ZIEL = ['#dach', '#bewegung', '#tuer', '#koerper']; // je Teil (1 Dach · 2 Fenster · 3 Tür · 4 Figur) das Ziel: Therapien, Zuhause, Kontakt, Körper
+  const GH_FARBE = [null, [0.435, 0.659, 0.753], [0.553, 0.749, 0.333], [0.878, 0.604, 0.208], [0.353, 0.635, 0.839]]; // Farben der Themen (fein.css: --cc der Felder)
+  const ghZeig = (n, auto) => { // ein Teil des Hauses leuchtet, sein Themen-Feld mit ihm (0 = keines)
+    if (!HAUS) return; if (!auto) GHS.auto = 0; if (GHS.teil === n) return; GHS.teil = n; dirty = true;
+    GHS.el.forEach((a) => a.classList.toggle('an', +a.dataset.teil === n));
+    root.querySelectorAll('.fg-th a').forEach((a) => a.classList.toggle('an', !!n && a.getAttribute('href') === GH_ZIEL[n - 1]));
+  };
   const HM = { svg: null, los: null, k: -1, an: false, g: null }, HM_DACH = 0.2; // HM_DACH: Firsthöhe je Hausbreite
   const TP = { st: 0, u0: 0, u1: 0, ut: 0, ud: 0, a: 1, a0: 1, a1: 1, at: 0, ad: 0, t: 0, out: 0, mk: 0, zone: false, top: null, los: 0 };
   let TP_ST = [], TP_SP = -1;
@@ -372,10 +385,15 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     } else if (HEIM3) { // Startbild 3: Figur und Therapeut als Paar – die Szene (TH_MASS, Körper-Einheiten um die Körpermitte der Figur) füllt den freien Raum
       const knopf = FOLGE && !FG.ort ? 10 : desk ? 60 : 46, h1 = $('h1', heroEl), sub = $('.kf-sub', heroEl); // Vorschau „Neue Reihenfolge“, Startbild: kein Link unter der Szene – sie steht mittig im freien Raum
       const hT = topMode ? heroEl.offsetTop + h1.offsetTop + h1.offsetHeight + 6 : topH + 26, hB = topMode ? heroEl.offsetTop + sub.offsetTop - 6 : H * 0.972;
-      const cx = desk ? W * 0.235 : W / 2, maxW = desk ? Math.min(2 * (cx - 14), W * 0.43) : W - 10;
-      const MS = HEIM4 ? SITZ_MASS : TH_MASS, frei = Math.max(170, hB - hT - knopf), breit = MS.links + MS.rechts, hoch = MS.oben + MS.unten;
+      const cx = desk ? W * 0.235 : W / 2, maxW = desk ? Math.min(2 * (cx - 14), W * (HAUS && !GHS.aus && !FG.ort ? 0.4 : 0.43)) : W - 10; // Entwurf „Haus“ am PC: etwas schmaler, rechts steht der Text
+      const ghDa = HAUS && !GHS.aus && !FG.ort, MS = ghDa ? GH_MASS : HEIM4 ? SITZ_MASS : TH_MASS, frei = Math.max(170, hB - hT - knopf), breit = MS.links + MS.rechts, hoch = MS.oben + MS.unten; // Entwurf „Haus“: am oberen Platz gibt das Haus die Maße vor
       const sH = Math.min(maxW / breit, frei / hoch), top = hT + (frei - hoch * sH) / 2;
       V.A = { fx: (MS.rechts - MS.links) / 2, fy: 0, s: sH, ax: cx, ay: top + MS.oben * sH };
+      if (HAUS) { // antippbare Teile des Hauses: Flächen über Dach, Fenster, Tür und Figur (Blick des Sitzbilds)
+        const q = { ax: V.A.ax, ay: V.A.ay, fx: V.A.fx, fy: V.A.fy, s: sH, sway: SITZ.dreh, tilt: TILT };
+        GHS.el.forEach((a, i) => { a.hidden = !ghDa; if (!ghDa) return; const A = ghBild(q, GH_ORTE[i].a), B = ghBild(q, GH_ORTE[i].b), x0 = Math.min(A[0], B[0]), y0 = Math.min(A[1], B[1]);
+          a.style.left = `${fmt(x0)}px`; a.style.top = `${fmt(y0)}px`; a.style.width = `${fmt(Math.abs(B[0] - A[0]))}px`; a.style.height = `${fmt(Math.abs(B[1] - A[1]))}px`; });
+      }
       HM.g = { cx, floor: top + hoch * sH };
       if (HM.los) { HM.los.style.left = `${fmt(cx)}px`; HM.los.style.top = `${fmt(HM.g.floor + (desk ? 4 : 0))}px`; }
       if (HEIM5) { // Runde 2: Blick von der Seite auf die Liege – ohne Starttext gehört der Szene die ganze Bühne (LR: Rückenlage, LRn: nah am Kopf)
@@ -594,6 +612,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
         }
         st = createStage(gl, pts, relaxCv, document.documentElement.dataset.deep || '#3F86B5');
         if (HEIM2) try { HS.st = hausStage(gl); } catch (e) { console.error(e); HS.st = null; }
+        if (HAUS) try { GHS.st = glashausStage(gl); } catch (e) { console.error(e); GHS.st = null; GHS.aus = true; root.classList.remove('gh-an'); }
         if (GLATT) try { HG = hirnGlattStage(gl, d.parts.filter((q) => q.kind === 'brain2')); } catch (e) { console.error(e); HG = null; }
         if (HEIM3) try { const haut = d.parts.find((q) => q.id === 'haut/koerper'); TS.st = haut ? therapeutStage(gl, haut, { sitz: HEIM4, lage: HEIM5, glatt: KGLATT ? (Q.get('th') === '2' ? 2 : 1) : 0, huelle: KGLATT && Q.get('muskel') !== '0' ? d.parts.find((q) => q.kind === 'shell') : null }) : null; TS.haut = haut; } catch (e) { console.error(e); TS.st = null; }
         echt = true; GEO.echt = { LINES: pts.lines, SPLIT: pts.split };
@@ -966,11 +985,18 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
       FG.el = { kick, h1, sub: t, los: b };
       FG.tx = [{ kick: kick ? kick.textContent : '', h1: h1 ? h1.innerHTML : '', sub: t ? t.innerHTML : '', los: b.innerHTML },
         { kick: 'Von Kopf bis Fuß', h1: 'Einmal durch <em>den Körper.</em>', sub: 'Gehirn, Wirbelsäule, Nerven. <span class="hm-lang">Und zum Schluss mein Leitsatz.</span>', los: `<span>${finePointer ? 'Klicken' : 'Tippen'} Sie an, was Sie interessiert</span>` }];
+      if (HAUS && t) { // Entwurf „Haus“: der Name steht im ersten Bildschirm – wer auf Empfehlung kommt, sucht ihn (Text von Claude, nicht abgenommen); am Handy die kurze Fassung
+        FG.tx[0].sub = '<span class="hm-lang">Manuelle Therapie, Krankengymnastik, CMD und mehr. Bei </span>Kai Raethel<span class="hm-lang">, für Kassen, privat und Selbstzahler.</span><span class="hm-kurz">. Kassen, privat, Selbstzahler.</span>'; t.innerHTML = FG.tx[0].sub; }
       root.classList.add('fg-an');
     } else
     if (HAND) { b.innerHTML = `<span>${finePointer ? 'Klicken' : 'Tippen'} Sie an, was Sie interessiert</span>`; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); } // nur Hinweis: die Leuchtpunkte selbst sind die Knöpfe
     // Die Maus ruht nach dem Klick über der Figur: die Lupe blendet aus, bis sich die Maus wieder bewegt (sonst steht sie am Gehirn als heller Fleck)
     b.addEventListener('click', () => { PT.want = 0; if (FOLGE && !FG.ort) { fgGeh(1); return; } if (HAND) handGeh(1, 'kopf'); else if (HEIM5) btGo(1); else tpGo(1); }); stage.appendChild(b); HM.los = b;
+    if (HAUS) { // Entwurf „Haus“: die Teile des Hauses sind antippbar – unsichtbare Flächen mit der Ziffer des Themas. Dieselben Ziele wie die
+      // Themen-Felder darunter; der Weg für Tastatur und Vorleseprogramme liegt dort (hier: aria-hidden, nicht im Tab-Lauf).
+      GH_ORTE.forEach((O, i) => { const a = document.createElement('a'); a.className = `gh-t gh-t${O.teil}`; a.href = GH_ZIEL[i]; a.dataset.teil = O.teil; a.tabIndex = -1; a.setAttribute('aria-hidden', 'true'); stage.appendChild(a); GHS.el.push(a); });
+      root.classList.add('gh-an');
+    }
     if (HM.svg) setTimeout(() => { HM.svg.classList.add('is-on'); HM.an = true; }, still() ? 0 : 700);
     if (HEIM2) { // die Lampe lässt sich antippen: Licht aus (Mondlicht) und wieder an – der Knopf liegt unsichtbar über der Lampe und wandert mit ihr
       const k = document.createElement('button'); k.type = 'button'; k.className = 'hm-lampe-k'; k.setAttribute('aria-label', 'Licht im Haus aus- und einschalten'); k.setAttribute('aria-pressed', 'true');
@@ -1240,7 +1266,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     // Gehirn-Blick (A–C): das Raumlicht tritt zurück, damit das Gehirn hell auf dunklem Grund steht; auf der Fahrt hinunter kommt es wieder
     if (HSTIL || HEIM2 || HEIM4) raum((HSTIL && HB && gl ? 1 - (1 - RAUM_H) * smooth(1.6, 3, v.s / V.ref) * (1 - fahrt) * (1 - hk) : 1) * (HEIM2 ? HS.raum : HEIM4 ? TS.raum : 1)); // Startbild 2: es ist Nacht – das Raumlicht der Seite tritt zurück, solange das Haus zu sehen ist
     // Wiegen + Atem (wie Puls), gleiche Werte für Partikel und SVG
-    const rock = sl ? 0 : Math.sin(S.time * 0.25) * (HIRN ? 0.07 + 0.11 * smooth(1.6, 3, v.s / V.ref) : 0.12) * (1 - FSG.hz); S.rock = rock; // Hülle: die Wirbelsäule von Kapitel 03 wiegt selbst, die Figur folgt ihr
+    const rock = sl ? 0 : Math.sin(S.time * 0.25) * (HIRN ? 0.07 + 0.11 * smooth(1.6, 3, v.s / V.ref) : 0.12) * (1 - FSG.hz) * (HAUS && !GHS.aus && !FG.ort ? 0.3 : 1); S.rock = rock; // Entwurf „Haus“: die Wand hat einen langen Hebel – das Wiegen ist dort kleiner (GH_MASS rechnet damit) // Hülle: die Wirbelsäule von Kapitel 03 wiegt selbst, die Figur folgt ihr
     const sway = rock + (HIRN && HB ? (v.yaw || 0) : VAR.turn * (1 - smooth(0.02, 0.5, u))) + (HEIM2 ? HS.par : 0); S.sway = sway; // ?start=c|d: am Start leicht gedreht, dreht sich mit dem ersten Scrollen nach vorn
     const br = Math.sin(S.breath) * (1 + S.calm * 1.3), kx = 1 + br * 0.007, ky = 1 + br * 0.004, cx = kx * Math.cos(sway);
     const M = [v.s * cx, v.s * ky, v.ax - (BODY_W / 2 * cx + v.fx) * v.s, v.ay - (BODY_H / 2 * ky - v.fy) * v.s]; // Grundriss → Bildschirm
@@ -1344,6 +1370,13 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
       // (Staub zwischen zwei Bildern, Auflösen im Schlussbild) – dann übernehmen die Punkte
       const gS = KGLATT ? 1 - smooth(0, 0.4, staub) : 0, gT = gS * smooth(0.8, 1, TS.bau) * (flug ? 1 - smooth(0, 0.1, flug[0]) : 1), gF = gS * smooth(0.84, 1, still() ? 1 : TS.intro);
       glF = gF * hf * hf;
+      if (HAUS && GHS.st && !FG.ort && !liegt && !szEnd && hf > 0.004) { // Entwurf „Haus“: die Linien zeichnen sich mit dem Ankommen, die Lampe der Szene beleuchtet die Wand
+        if (GHS.auto && !paused && T > 4.7) { const i = Math.floor((T - 4.7) / 0.95); if (i < 4) ghZeig([2, 1, 3, 4][i], true); else { ghZeig(0, true); GHS.auto = 0; } } // einmal nach dem Ankommen: Teil und Feld leuchten der Reihe nach (02 → 05)
+        if (GHS.zeig !== GHS.teil) { GHS.k = paused ? 0 : GHS.k - dt / 0.16; if (GHS.k <= 0) { GHS.k = 0; GHS.zeig = GHS.teil; } }
+        if (GHS.zeig === GHS.teil && GHS.zeig) GHS.k = paused ? 1 : Math.min(1, GHS.k + dt / 0.26);
+        const fadeH = hf * hf * (1 - smooth(0.5, 1, staub)), bauH = clamp((T - 0.1) / 1.5), teil = GHS.zeig, teilK = easeIO(GHS.k);
+        hausVor = () => GHS.st.draw({ W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, tilt: tiltJ, dpr, bau: bauH, licht: TS.licht, fade: fadeH, teil, teilK, farbe: GH_FARBE[teil] });
+      }
       if (hf > 0.004) { const fade = hf * hf * (1 - smooth(0.5, 1, staub)); thNach = () => TS.st.draw({ gT, gF, W, H, ax: v.ax, ay: v.ay, fx: v.fx, fy: v.fy, s: v.s, sway, tilt: tiltJ, tiltD, dpr, px: V.A.s, posen: Z, flug, bau: TS.bau * (1 - staub), fade, liege: HEIM4 ? TS.liege : 0, heim: HEIM4 && !liegt ? TS.heim : 0, licht: liegt ? 1 : TS.licht }); }
     }
     // Etappe 4 („Die Behandlung“): über der Wirbelsäule von Kapitel 03 liegt die Hand des Therapeuten am Rücken der Hülle – ohne Wahl ruhig
@@ -1567,6 +1600,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
     hausZeit: (t) => { HS.t = Math.max(0, t); HS.fix = t >= 0; dirty = true; }, // nur zum Prüfen: Zeit des Startbilds 2 festhalten (t < 0 = läuft weiter)
     state: () => ({ th: HEIM3 ? { t: +TS.t.toFixed(2), k: +TS.k.toFixed(2), auf: +TS.auf.toFixed(2), bau: +TS.bau.toFixed(2), n: TS.st ? TS.st.count : 0, hy: TS.hy == null ? null : +TS.hy.toFixed(1), hh: +FSG.hh.toFixed(2), sk: +TS.sk.toFixed(2) } : null, haus: HEIM2 ? { t: +HS.t.toFixed(2), an: +HS.an.toFixed(2), ziel: HS.ziel, n: HS.st ? HS.st.count : 0 } : null, stil: mode, mix: +mixK.toFixed(2), kino: +kinoK.toFixed(2), echt, buildMs, sp: +SP.toFixed(2), ptr: +PT.k.toFixed(2), u: +S.u.toFixed(3), us: +S.us.toFixed(3), tip: +S.tip.toFixed(1), cur: S.cur, idle: +S.idle.toFixed(1), act: S.act.map((x) => +x.toFixed(2)), auto: S.auto.map((x) => +x.toFixed(2)), sol: S.sol.map((x) => +x.toFixed(2)), rest: S.rest.map((x) => +x.toFixed(2)), done: S.done.slice(), gl: !!st, n: pts.count, still: still(), handK: +hk.toFixed(2), txt: +S.txt.toFixed(2), satz: SATZ.n, view: S.view && { s: +S.view.s.toFixed(2), ax: Math.round(S.view.ax), ay: Math.round(S.view.ay) } }),
     go: (u) => (TIPP ? tpGo(TP_ST.reduce((b, z, i) => (Math.abs(z.u - u) < Math.abs(TP_ST[b].u - u) ? i : b), 0), true) : scrollTo(trackTop() + yVonU(u), false)),
+    hausTeil: (n) => ghZeig(n | 0), haus: () => (HAUS ? { da: !!GHS.st && !GHS.aus, teil: GHS.teil, zeig: GHS.zeig, k: GHS.k, auto: GHS.auto, t: TS.t } : null), // Entwurf „Haus“: ein Teil leuchtet (1 Dach · 2 Fenster · 3 Tür · 4 Figur, 0 = keiner) · Stand
     folge: () => (FOLGE ? { ort: FG.ort, blende: !!FG.blT } : null), folgeGeh: (ort, fn, sofort) => fgGeh(ort, fn, sofort), // Vorschau „Neue Reihenfolge“: Platz des Kapitels (0 oben, 1 am Seitenende) · Sprung dorthin
     station: (i, sofort) => { if (HEIM5 && BT.length) { const k = BT.findIndex((q) => q.st === (i < 0 ? TP_SP : i)); if (k >= 0) { if (k !== SZ.i) btGo(k, sofort); return; } } if (TIPP) tpGo(i < 0 ? TP_SP : i, sofort); }, tipp: () => (TIPP ? { st: TP.st, a: +TP.a.toFixed(3), out: +TP.out.toFixed(2), mk: +TP.mk.toFixed(2), n: TP_ST.length } : null), // Probe „Tippen“: Station anfahren (−1 = Wirbelsäule) · Zustand
     tafel: () => TF, // Prüfhilfe: Zustand der Tafel (Auftritt, Kamerafahrt)
