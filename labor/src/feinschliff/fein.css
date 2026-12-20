@@ -358,4 +358,75 @@ html.haus .auftakt-blk[data-for="koerper"]{--cc:#5AA2D6}
 @media (max-width:920px){.fg-z{right:.4375rem;top:.6875rem;width:1.0625rem;height:1.0625rem;stroke-width:1.5}}
 @media (prefers-reduced-motion:reduce){html.haus .fg-th a::before{transition:none}}
 @media print{.gh-t{display:none}}
+/* Entwurf „Das Haus ordnet“, Etappe 2 „Ein Blick je Thema“ (html.blick, nur mit ?haus=1; Aufbau am Ende von main.js): Kapitel 03 zeigt zwölf
+   Felder unter der Dachlinie. Liste, Manuthera und Stoßwelle liegen in Blättern (dialog.blatt, baut auf .sheet auf: PC rechts, Handy von unten;
+   .bl-gross = große Bühne, am PC mittig). Der Rundgang durch die Praxis bleibt stehen. Ohne html.blick gilt nichts davon. */
+@media screen{html.blick .roof-list{display:none}}
+@media print{
+  .bk-satz,.bk-felder,dialog.bl-ther,dialog.blatt .bl-x,dialog.blatt .bl-griff{display:none!important}
+  dialog.bl-gross:not([open]){display:block!important;position:static;inset:auto;width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;color:inherit;overflow:visible;animation:none}
+}
+.bk-satz{margin:.875rem 0 0;max-width:34ch;font-size:1rem;line-height:1.45;color:var(--dim)}
+.bk-felder{margin:1.375rem 0 0}
+.bk-felder ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid rgba(237,232,220,.22)}
+.bk-felder li{display:flex;border-bottom:1px solid var(--line)}
+.bk-felder li:nth-child(2n){border-left:1px solid var(--line)}
+.bk-f{appearance:none;position:relative;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:.3125rem;width:100%;min-height:3.75rem;padding:.6875rem 1.375rem .6875rem 0;background:none;border:0;border-radius:0;color:var(--txt);text-align:left;cursor:pointer;font:500 .9375rem/1.2 var(--sans);-webkit-tap-highlight-color:transparent;transition:background .3s}
+.bk-felder li:nth-child(2n) .bk-f{padding-left:.875rem}
+.bk-n{text-decoration:underline;text-decoration-color:rgba(224,154,53,.6);text-decoration-thickness:1px;text-underline-offset:.3em;hyphens:auto;overflow-wrap:anywhere;transition:text-decoration-color .3s}
+.bk-t{display:inline-flex;align-items:center;gap:.375rem;font:400 .75rem/1.2 var(--sans);color:var(--mute)}
+.bk-hi .bk-t{color:var(--amber)}
+.bk-t .dot{width:.375rem;height:.375rem;animation:none}
+.bk-f::after{content:"";position:absolute;right:.5rem;top:.8125rem;width:.4375rem;height:.4375rem;border-radius:50%;border:1.5px solid var(--green);opacity:0;transform:scale(.4);transition:opacity .4s var(--ease),transform .4s var(--ease)}
+.bk-f.bk-war::after{opacity:.9;transform:none}
+.bk-f:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
+@media (hover:hover){.bk-f:hover{background:rgba(224,154,53,.07)}.bk-f:hover .bk-n{text-decoration-color:var(--amber)}}
+.blatt{overflow:hidden}
+dialog.blatt .bl-x{top:.75rem;right:.75rem;z-index:5;background:rgba(16,34,42,.86)}
+.bl-griff{display:none}
+.bl-kopf{display:flex;align-items:center;min-height:2.75rem;margin:-.5rem 0 .5rem;padding-right:3.25rem}
+.bl-kopf .kicker{flex:1;margin:0}
+.bl-pos{margin-left:auto;letter-spacing:.1em;color:var(--mute);font-variant-numeric:tabular-nums}
+html.blick dialog.blatt .serv-stage{position:relative;top:auto;z-index:auto;order:0;grid-column:auto;grid-row:auto;align-self:stretch;height:min(21rem,36vh);margin:0;background:none}
+.blatt .serv-name{display:none}
+.bl-inhalt{margin-top:.75rem}
+.bl-name{margin:0;font:540 clamp(1.5rem,2.3vw,2.125rem)/1.1 var(--disp);letter-spacing:-.025em;color:var(--txt)}
+.bl-tag{display:flex;align-items:center;gap:.5rem;margin:.625rem 0 0;font:600 .75rem/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--mute)}
+.bl-text{margin-top:1rem}
+.blatt .ix-body{display:block}
+.blatt .ix-body p{overflow:visible;max-width:54ch;padding:0;font-size:1.0625rem;line-height:1.55;color:var(--dim)}
+.blatt a.ix-link span{display:none}
+.bl-nav{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;gap:.75rem;margin-top:auto;padding:1.5rem 0 .25rem;background:linear-gradient(rgba(16,34,42,0),var(--ink2) 1.25rem)}
+.bl-nav .btn{flex:1;min-width:0;cursor:pointer}
+.bl-nav .t-btn{flex:none;width:3rem;height:3rem}
+.bl-inhalt.bl-neu{animation:blNeu .45s var(--ease)}
+@keyframes blNeu{from{opacity:0;transform:translateX(calc(var(--d,1) * 1rem))}}
+@keyframes blAuf{from{opacity:0;transform:translateY(1.5rem)}}
+.bl-gross .sheet-in{padding-left:0;padding-right:0}
+html.blick .blatt .manu,html.blick .blatt .sw{padding-top:0}
+@media (min-width:921px){
+  dialog.bl-gross{inset:0;margin:auto;width:min(80rem,94vw);height:min(54rem,92vh);border:1px solid var(--line);border-radius:.75rem;box-shadow:0 2rem 5rem rgba(0,0,0,.55)}
+  dialog.bl-gross[open]{animation:blAuf .5s var(--ease)}
+  .bl-gross .sheet-in{padding-top:2.75rem;padding-bottom:2rem}
+  .bl-nav{margin-top:2.25rem}
+}
+@media (max-width:920px){
+  .bl-griff{display:block;position:absolute;z-index:5;top:.5rem;left:50%;width:2.5rem;height:.25rem;margin-left:-1.25rem;border-radius:2px;background:rgba(237,232,220,.28)}
+  dialog.bl-ther{height:min(37.5rem,calc(100% - 2.5rem))}
+  html.blick dialog.blatt .serv-stage{height:min(11rem,26svh)}
+  .blatt .ix-body p{font-size:1rem}
+  .bl-gross .sheet-in{padding-top:3.25rem}
+  .bk-satz{font-size:.9375rem}
+  html.blick .roof-grid .roof-head .lead{margin-top:2.5rem}
+}
+@media (min-width:600px) and (max-width:1099px){
+  .bk-felder ul{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .bk-felder li:nth-child(2n){border-left:0}
+  .bk-felder li:nth-child(2n) .bk-f{padding-left:0}
+  .bk-felder li:not(:nth-child(3n+1)){border-left:1px solid var(--line)}
+  .bk-felder li:not(:nth-child(3n+1)) .bk-f{padding-left:.875rem}
+}
+html.paused .bl-inhalt.bl-neu,html.paused dialog.bl-gross[open]{animation:none}
+@media (prefers-reduced-motion:reduce){.bl-inhalt.bl-neu,dialog.bl-gross[open]{animation:none}.bk-f::after{transition:none}}
+
 

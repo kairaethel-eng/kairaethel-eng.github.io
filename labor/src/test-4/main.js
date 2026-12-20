@@ -292,10 +292,14 @@ let morphSet = false;
 ECHT.initMorph(N, (p) => { morphSet = true; geo.attributes.pos2.array.set(p); geo.attributes.pos2.needsUpdate = true; });
 if (renderer) runSliced(spinePointsGen(N)).then((sp) => ECHT.morphReady('bisher', sp.pos));
 // Kapitel erst bauen, wenn es in Reichweite kommt (anderthalb Bildschirme vorher)
+// Rückgabe: Auslöser von Hand (einmalig, gleichwertig zum Hereinkommen) – der Entwurf ?haus=1 baut damit Bühnen, die in einem Blatt liegen.
 const whenNear = (el, fn) => {
-  if (!el || !renderer) return; // ohne WebGL nichts rechnen
-  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); fn(); } }, { rootMargin: '150% 0px' });
+  if (!el || !renderer) return () => {}; // ohne WebGL nichts rechnen
+  let done = false;
+  const go = () => { if (done) return; done = true; io.disconnect(); fn(); };
+  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) go(); }, { rootMargin: '150% 0px' });
   io.observe(el);
+  return go;
 };
 // sanftes Einblenden fertiger Bühnen (0 → 1 in ~0,9 s)
 const ramp = (k, dt) => Math.min(1, k + dt / 0.9);
@@ -2414,7 +2418,7 @@ function livingHeadlines() {
   aTitle.style.setProperty('--mis', smooth(vh * 0.3, vh * 0.85, aTitle.getBoundingClientRect().top).toFixed(3));
   const dt2 = dTitle.getBoundingClientRect().top, k = 1 - smooth(vh * 0.45, vh * 0.92, dt2);
   roofline.style.strokeDashoffset = (1 - smooth(0.05, 0.75, k)).toFixed(3);
-  if (ONE_ROOF) roofline.parentNode.style.opacity = (1 - lh.roofK()).toFixed(3);
+  if (ONE_ROOF) roofline.parentNode.style.opacity = (BLICK && VW < 1100 ? 1 : 1 - lh.roofK()).toFixed(3); // Entwurf ?haus=1: unter der Linie liegen die Felder, das Haus folgt erst darunter – sie bleibt (PC breit: Haus daneben, weiter nur eine)
   roofLetters.forEach((l, i) => { const lp = clamp(k * 1.7 - i * 0.03); l.style.transform = lp >= 1 ? '' : `translateY(${(-(1 - lp) * 0.45).toFixed(3)}em)`; l.style.opacity = (0.25 + 0.75 * lp).toFixed(3); });
   if (!isDesktop()) {
     const now = performance.now();
@@ -2428,7 +2432,7 @@ const roofHead = $('#allTitle');
 const manuSec = $('#manuthera');
 const manuBtns = [...document.querySelectorAll('#manuModes button')], manuRead = $('#manuRead');
 // Aufbau erst, wenn #manuthera in Reichweite kommt (A1); die Bühne blendet ein, sobald sie fertig ist
-let manu = null;
+let manu = null, nahManu = null, nahSw = null, nahServ = null; // nah…: Auslöser der drei Bühnen (Entwurf ?haus=1)
 const manuUi = {
   transparent: true,
   isPaused: () => paused,
@@ -2448,7 +2452,7 @@ if (manuSec) {
   // bleibt die gerechnete Figur
   const loadFigur = () => fetch(HOP_ASSETS + 'manu-figur.bin').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
     .then((buf) => { const A = {}; for (const q of decodeAnat(new Uint8Array(buf)).parts) A[q.id] = q; return A; }).catch((e) => { console.warn('Figur der Manuthera nicht geladen – gerechnete Figur:', e && e.message); return null; });
-  whenNear(manuSec, () => loadFigur().then((figur) => runSliced(initManuGen($('#glManu'), { ...manuUi, figur }))).then((m) => { manu = m; if (!m) document.documentElement.classList.add('no-gl-manu'); glReady($('#glManu')); }));
+  nahManu = whenNear(manuSec, () => loadFigur().then((figur) => runSliced(initManuGen($('#glManu'), { ...manuUi, figur }))).then((m) => { manu = m; if (!m) document.documentElement.classList.add('no-gl-manu'); glReady($('#glManu')); }));
 }
 // ---------- Stoßwellen-Therapie (Kapitel 04, nach der Manuthera): Linien-Bühne ohne WebGL, Baustein ../stosswelle ----------
 const swSec = $('#stosswelle');
@@ -2459,18 +2463,19 @@ const sw = initStosswelle({ root: swSec, isPaused: () => paused, reduced });
 let swP = null;
 const SW_LAB = { sehne: [-1, -5, 1, -12], ansatz: [-0.5, 34, 1], ferse: [-0.5, 18, 1], hand: [-0.5, 30, 1] }; // Versatz der Beschriftung: [x (× Breite, wenn 3. Wert 1), y, …, zusätzlich px]
 const swLabs = $('#swLabs'), swLabEls = swLabs ? [...swLabs.children] : [];
-if (swSec && $('#glSw') && renderer) whenNear(swSec, () => loadAnat().then((anat) => { if (!anat) return null; $('#glSw').hidden = false; return runSliced(motifStageGen($('#glSw'), { anat, isPaused: () => paused, sp: isDesktop() ? 0.027 : 0.033, sway: reduced ? 0 : 0.1, cam: { y: 0.55, d: 5.2, look: 0.02 } }, SW_MOTIVE)); })
+if (swSec && $('#glSw') && renderer) nahSw = whenNear(swSec, () => loadAnat().then((anat) => { if (!anat) return null; $('#glSw').hidden = false; return runSliced(motifStageGen($('#glSw'), { anat, isPaused: () => paused, sp: isDesktop() ? 0.027 : 0.033, sway: reduced ? 0 : 0.1, cam: { y: 0.55, d: 5.2, look: 0.02 } }, SW_MOTIVE)); })
   .then((m) => { if (!m) { $('#glSw').hidden = true; return; } swP = m; swSec.classList.add('sw-punkte'); }));
 // ---------- Leistungen: Partikel-Bühne mit Motiv je Leistung (Haus tritt hier zurück) ----------
 const servList = $('.roof-list'), servName = $('#servName');
 // Aufbau erst, wenn „Alle Leistungen“ in Reichweite kommt (A1)
 let serv = null;
+let BLICK = null; // Entwurf ?haus=1, Etappe 2 „Ein Blick je Thema“: Felder und Blätter (Aufbau am Ende dieser Datei)
 glWait($('#glServ'));
 // echte Knochen für die anatomischen Motive (20.11.): eigene Datei neben der Seite; lädt sie nicht (file://, Funkloch), bleiben die gerechneten Motive
 let anatMemo = null;
 const loadAnat = () => anatMemo || (anatMemo = fetch(HOP_ASSETS + 'motive-anatomie.bin').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
   .then((buf) => { const A = {}; for (const q of decodeAnat(new Uint8Array(buf)).parts) A[q.id] = q; return A; }).catch((e) => { console.warn('Anatomie der Motive nicht geladen – gerechnete Motive:', e && e.message); return null; }));
-whenNear(roofHead, () => loadAnat().then((anat) => runSliced(initServicesGen($('#glServ'), { anat, isPaused: () => paused, onShow: (i, name) => { if (servName) servName.textContent = name; } }))).then((m) => { serv = m; if (!m) document.documentElement.classList.add('no-gl-serv'); glReady($('#glServ')); }));
+nahServ = whenNear(roofHead, () => loadAnat().then((anat) => runSliced(initServicesGen($('#glServ'), { anat, isPaused: () => paused, onShow: (i, name) => { if (servName) servName.textContent = name; } }))).then((m) => { serv = m; if (!m) document.documentElement.classList.add('no-gl-serv'); glReady($('#glServ')); }));
 let servLock = -1e9, servAutoT = 0;
 const servItems = $$('#index li');
 servItems.forEach((li, i) => {
@@ -2484,8 +2489,10 @@ function updateServices(dt) {
   if (!servList) return;
   const r = servList.getBoundingClientRect(), vh = VH;
   listK = smooth(0.1, 0.45, clamp((Math.min(r.bottom, vh) - Math.max(r.top, 0)) / vh));
+  if (BLICK && BLICK.offen()) listK = 1; // ein Blatt deckt die Seite: die Wolke dahinter ruht
   if (!serv || !serv.st.visible) return;
-  if (!isDesktop()) { // Handy: Eintrag in Bildschirmmitte bestimmt das Motiv
+  if (BLICK) { if (BLICK.i >= 0 && serv.current !== BLICK.i) serv.show(BLICK.i); } // Entwurf ?haus=1: das Motiv gehört zur Therapie im offenen Blatt
+  else if (!isDesktop()) { // Handy: Eintrag in Bildschirmmitte bestimmt das Motiv
     let best = -1, bd = 1e9; servItems.forEach((li, i) => { const b = li.getBoundingClientRect(), d = Math.abs(b.top + b.height / 2 - vh * 0.62); if (d < bd) { bd = d; best = i; } });
     if (best >= 0 && performance.now() - servLock > 2500) serv.show(best);
   } else if (performance.now() - servLock > 7000 && !paused) { // PC ohne Maus: Motive wechseln ruhig durch
@@ -3059,5 +3066,85 @@ window.__vf = VF; // Prüfhilfe (Konsole): __vf.film.state(), __vf.film.seek(t),
 
 // Hinweis „hochkant halten“ (Handy quer, 13.11. G4): schließen gilt bis zum Neuladen, gespeichert wird nichts
 $('#turnClose')?.addEventListener('click', () => $('#turnNote')?.classList.add('gone'));
+// ---------- Entwurf „Das Haus ordnet, der Körper führt“, Etappe 2 „Ein Blick je Thema“ (?haus=1) ----------
+// Kai 20.12.2026, 1:35 („sehr viel Text … nur noch das Allerwichtigste sofort zu sehen und alles andere in … Buttons, Felder“), Go 9:13.
+// Kapitel 03 zeigt nur noch das Wichtigste: unter der Dachlinie liegen die zwölf Therapien als Felder. Ein Feld öffnet ein Blatt (PC rechts,
+// Handy von unten) mit dem Motiv aus Punkten und dem Text der Therapie; seitlich wischen oder die Pfeile blättern. Manuthera und Stoßwelle
+// öffnen ihre ganze Bühne als großes Blatt. Kein Text geht verloren: Liste, Manuthera und Stoßwelle bleiben im Dokument, die Blöcke ziehen nur
+// in <dialog>-Blätter um (sie bleiben in #dach, damit ihre Stilregeln weiter greifen). Der Rundgang durch die Praxis bleibt als Bild des
+// Kapitels stehen. Der Aufbau steht am Ende der Datei, damit alle Bühnen vorher im gewohnten Layout entstehen. Ohne ?haus=1 bleibt alles gleich.
+if (HAUS && servItems.length && servList && typeof HTMLDialogElement === 'function' && $('#d-title')) {
+  const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const X_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const dach = $('#dach'), h2 = $('#d-title');
+  const daten = servItems.map((li) => { const n = $('.ix-name', li), t = $('.ix-tag', li), body = $('.ix-body', li);
+    return { li, body, name: (n.getAttribute('aria-label') || n.textContent).trim(), tag: t ? t.textContent.trim() : '', hi: !!(t && t.classList.contains('ix-hi')),
+      gross: $('a[href="#manuthera"]', body) ? 'manu' : $('a[href="#stosswelle"]', body) ? 'sw' : '' }; });
+  // Felder: Name und Stichwort je Therapie, direkt unter Überschrift und einem Satz (Wortlaut aus § 3 der Hausordnung)
+  const satz = document.createElement('p'); satz.className = 'bk-satz'; satz.textContent = 'Viele Therapieformen, ein vertrauter Ansprechpartner.';
+  const nav = document.createElement('nav'); nav.className = 'bk-felder'; nav.setAttribute('aria-label', 'Therapien');
+  nav.innerHTML = '<ul>' + daten.map((d, i) => `<li><button type="button" class="bk-f${d.hi ? ' bk-hi' : ''}" data-i="${i}"${d.gross ? ` data-g="${d.gross}"` : ''} aria-haspopup="dialog"><span class="bk-n">${esc(d.name)}</span><span class="bk-t">${d.hi ? '<b class="dot" aria-hidden="true"></b>' : ''}${esc(d.tag)}</span></button></li>`).join('') + '</ul>';
+  h2.insertAdjacentElement('afterend', satz); satz.insertAdjacentElement('afterend', nav);
+  const feld = (i) => $(`.bk-f[data-i="${i}"]`, nav);
+  // Blätter
+  const blatt = (cls, id, titelId) => { const d = document.createElement('dialog'); d.className = 'sheet blatt ' + cls; d.id = id; d.setAttribute('aria-labelledby', titelId); d.setAttribute('data-lenis-prevent', ''); return d; };
+  const bt = blatt('bl-ther', 'blTher', 'blTherN');
+  const KOPF = `<span class="bl-griff" aria-hidden="true"></span><button type="button" class="sheet-x bl-x" aria-label="Schließen">${X_SVG}</button>`; // Griff (Handy) und Schließen stehen fest am Blatt, der Inhalt scrollt darunter
+  bt.innerHTML = `${KOPF}<div class="sheet-in">
+    <div class="bl-kopf"><p class="kicker"><i>03</i> Therapien<span class="bl-pos" aria-hidden="true"></span></p></div>
+    <div class="bl-bild"></div>
+    <div class="bl-inhalt"><h3 class="bl-name" id="blTherN"></h3><p class="bl-tag"></p><div class="bl-text"></div></div>
+    <div class="bl-nav"><button type="button" class="t-btn bl-prev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><button type="button" class="btn bl-termin" aria-haspopup="dialog">Termin buchen</button><button type="button" class="t-btn bl-next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></div></div>`;
+  dach.appendChild(bt);
+  { const stg = $('.serv-stage'); if (stg) $('.bl-bild', bt).appendChild(stg); }
+  const gross = (id, block, titelId) => { if (!block) return null; const d = blatt('bl-gross', id, titelId);
+    d.innerHTML = `${KOPF}<div class="sheet-in"></div>`;
+    block.parentNode.insertBefore(d, block); $('.sheet-in', d).appendChild(block); return d; };
+  const bm = gross('blManu', manuSec, 'mt-title'), bs = gross('blSw', swSec, 'sw-title');
+  const alle = [bt, bm, bs].filter(Boolean), GROSS = { manu: bm, sw: bs }, NAH = { manu: () => nahManu && nahManu(), sw: () => nahSw && nahSw() };
+  const inhalt = $('.bl-inhalt', bt), bPrev = $('.bl-prev', bt), bNext = $('.bl-next', bt);
+  const sperr = () => { document.documentElement.classList.add('sheet-open'); lenis?.stop(); };
+  const auf = (d, opener) => { if (!d || d.open) return; d._von = opener || null;
+    if (d === bm) NAH.manu(); else if (d === bs) NAH.sw(); else if (nahServ) nahServ();
+    sperr(); d.showModal(); $('.sheet-in', d).scrollTop = 0; $('.sheet-x', d).focus({ preventScroll: true }); };
+  // schließt ein anderes Blatt über einem offenen (Termin-Blatt, Film), gibt es die Seite frei – solange hier noch eines offen ist, bleibt sie stehen
+  document.addEventListener('close', () => setTimeout(() => { if (alle.some((d) => d.open)) sperr(); }, 0), true);
+  alle.forEach((d) => {
+    d.addEventListener('close', () => { if (!$('dialog[open]')) { document.documentElement.classList.remove('sheet-open'); lenis?.start(); } if (d._von && d._von.isConnected) d._von.focus({ preventScroll: true }); });
+    d.addEventListener('click', (e) => { if (e.target === d) d.close(); }); // Klick auf den abgedunkelten Rand
+    $('.sheet-x', d).addEventListener('click', () => d.close());
+    // Handy: Blatt nach unten wegwischen (nur vom Blattanfang aus); im Therapie-Blatt blättert seitliches Wischen
+    let t0 = null; const sc = $('.sheet-in', d);
+    d.addEventListener('touchstart', (e) => { const t = e.touches[0]; t0 = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, t: performance.now(), top: sc.scrollTop <= 0, bühne: !!(e.target.closest && e.target.closest('.manu-stage,.sw-stage')) } : null; }, { passive: true });
+    d.addEventListener('touchend', (e) => { if (!t0) return; const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y, dt = performance.now() - t0.t, a = t0; t0 = null;
+      if (dt > 700 || a.bühne) return; // auf der Bühne gehört das Ziehen der Bühne (Drehen)
+      if (d === bt && Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.6) zeig(BLICK.i + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+      else if (a.top && dy > 90 && dy > Math.abs(dx) * 1.6 && sc.scrollTop <= 0) d.close(); }, { passive: true });
+  });
+  // Therapie im Blatt zeigen: ihr Text zieht aus der Liste ins Blatt (und beim Weiterblättern zurück), das Motiv formt sich um
+  const zeig = (i, dir = 0) => { const n = daten.length; i = ((i % n) + n) % n; const alt = BLICK.i;
+    if (alt >= 0 && alt !== i) daten[alt].li.appendChild(daten[alt].body);
+    const d = daten[i]; BLICK.i = i; $('.bl-text', bt).appendChild(d.body);
+    $('.bl-name', bt).textContent = d.name; $('.bl-tag', bt).innerHTML = (d.hi ? '<b class="dot" aria-hidden="true"></b>' : '') + esc(d.tag); $('.bl-tag', bt).classList.toggle('ix-hi', d.hi);
+    $('.bl-pos', bt).textContent = `${i + 1} / ${n}`;
+    bPrev.setAttribute('aria-label', 'Vorherige Therapie: ' + daten[(i + n - 1) % n].name); bNext.setAttribute('aria-label', 'Nächste Therapie: ' + daten[(i + 1) % n].name);
+    if (serv) serv.show(i); servLock = performance.now(); feld(i).classList.add('bk-war'); $('.sheet-in', bt).scrollTop = 0;
+    if (dir && alt !== i) { inhalt.style.setProperty('--d', dir); inhalt.classList.remove('bl-neu'); void inhalt.offsetWidth; inhalt.classList.add('bl-neu'); } };
+  bPrev.addEventListener('click', () => zeig(BLICK.i - 1, -1)); bNext.addEventListener('click', () => zeig(BLICK.i + 1, 1));
+  bt.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); zeig(BLICK.i + 1, 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); zeig(BLICK.i - 1, -1); } });
+  $('.bl-termin', bt).addEventListener('click', () => { const t = $('#top [data-termin]'); bt.close(); if (t) t.click(); });
+  nav.addEventListener('click', (e) => { const b = e.target.closest ? e.target.closest('.bk-f') : null; if (!b) return; const i = +b.dataset.i;
+    if (b.dataset.g && GROSS[b.dataset.g]) { b.classList.add('bk-war'); auf(GROSS[b.dataset.g], b); } else { zeig(i); auf(bt, b); } });
+  // Verweise auf Manuthera und Stoßwelle (Therapie-Texte, Karte „Behandlungsraum 2“) öffnen das große Blatt statt zu springen
+  document.addEventListener('click', (e) => { const a = e.target.closest ? e.target.closest('a[href="#manuthera"],a[href="#stosswelle"]') : null; if (!a) return;
+    const k = a.getAttribute('href') === '#manuthera' ? 'manu' : 'sw', d = GROSS[k]; if (!d) return; e.preventDefault(); e.stopPropagation();
+    const f = $(`.bk-f[data-g="${k}"]`, nav), ausBlatt = bt.open; if (ausBlatt) bt.close(); if (f) f.classList.add('bk-war'); auf(d, ausBlatt ? f : a); }, true);
+  // die drei Bühnen entstehen, sobald die Felder in Reichweite kommen – nacheinander, damit das Scrollen ruhig bleibt
+  whenNear(nav, () => { if (nahServ) nahServ(); setTimeout(NAH.manu, 1500); setTimeout(NAH.sw, 3000); });
+  BLICK = { i: -1, nav, bt, bm, bs, daten, zeig, auf, offen: () => alle.some((d) => d.open), feld };
+  document.documentElement.classList.add('blick');
+  chapDirty();
+  window.__blick = BLICK; // Prüfhilfe
+}
 initRuhe(); // „Text ruhig“ (Studie textruhe.html, 21.11.2026) – ohne html.ruhe wirkungslos
 window.__hop = 1; // Start ist durchgelaufen (sonst zeigt die Seite alle Inhalte ohne Skript-Layout, siehe page.html/style.css „html:not(.js)“)
