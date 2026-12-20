@@ -188,6 +188,11 @@ const FUSL = { x: 0, y: 0, s: 0, s0: 0, rot: 0, seg: -1, zk: 0, da: false }; if 
 // im Platz #fgOben und zieht – solange es nicht im Bild ist – in den Platz #koerper am Ende um, sobald der näher kommt (kapitel.js: FOLGE).
 // Baut auf heim=5, glatt=1 und der Bedienung „Sie führen die Hand“ auf; alle Texte dieser Vorschau sind von Claude, nicht abgenommen.
 const FOLGE = TIPP && SGLATT && (() => { const q = new URLSearchParams(location.search); return q.get('folge') === '1' && q.get('heim') === '5' && q.get('hand') !== '0'; })();
+// Entwurf „Das Haus ordnet, der Körper führt“ (?haus=1; Kai 20.12.2026, 9:13): baut auf der Vorschau auf. HAUS_Z = das Zeichen des Hausteils je Thema
+// (Fenster = Zuhause, Dach = Therapien, Tür = Kontakt, Figur = Körper) – in den Feldern am Startbild und im Auftakt jedes Kapitels.
+const HAUS = FOLGE && new URLSearchParams(location.search).get('haus') === '1';
+const HAUS_Z = { bewegung: '<path d="M5.5 4.5h13v15h-13zM12 4.5v15M5.5 12h13"/>', dach: '<path d="M2.5 14.5 12 6.5l9.5 8"/><path d="M6.5 15.5 12 10.9l5.5 4.6"/>',
+  tuer: '<path d="M7.5 20.5v-16h9v16M4.5 20.5h15"/><path d="M13.6 12.6h.01"/>', koerper: '<circle cx="12" cy="5" r="2.1"/><path d="M12 8v6.6M8 10.6l4-1.5 4 1.5M12 14.6l-2.4 6M12 14.6l2.4 6"/>' };
 if (FOLGE) {
   const st = $('#start'), main = $('main'), o = document.createElement('div'), u = document.createElement('section'), fuss = $('footer.foot');
   o.id = 'fgOben'; o.className = 'fg-slot'; st.parentNode.insertBefore(o, st); o.appendChild(st);
@@ -218,13 +223,11 @@ if (FOLGE) {
   // Entwurf „Das Haus ordnet, der Körper führt“ (?haus=1; Kai 20.12.2026, 9:13: „go für deine letzte Idee … als eigenen Entwurf“): im Startbild
   // steht um die Behandlung ein Haus aus Glas und Licht (kapitel.js: HAUS, glashaus.js). Feld und Hausteil gehören zusammen – wer das eine
   // berührt, sieht das andere leuchten; die Teile selbst sind antippbar (.gh-t) und führen zum selben Ziel. Ohne den Schalter bleibt die Vorschau gleich.
-  if (new URLSearchParams(location.search).get('haus') === '1') {
+  if (HAUS) {
     document.documentElement.classList.add('haus');
     const TEIL = { '#dach': 1, '#bewegung': 2, '#tuer': 3, '#koerper': 4 }, zeig = (n) => { if (kf && kf.hausTeil) kf.hausTeil(n); };
     // jedes Feld trägt das Zeichen seines Hausteils (Fenster, Dach, Tür, Figur) – so bleibt die Zuordnung auch ohne Bewegung lesbar
-    const ZEICHEN = { '#bewegung': '<path d="M5.5 4.5h13v15h-13zM12 4.5v15M5.5 12h13"/>', '#dach': '<path d="M2.5 14.5 12 6.5l9.5 8"/><path d="M6.5 15.5 12 10.9l5.5 4.6"/>',
-      '#tuer': '<path d="M7.5 20.5v-16h9v16M4.5 20.5h15"/><path d="M13.6 12.6h.01"/>', '#koerper': '<circle cx="12" cy="5" r="2.1"/><path d="M12 8v6.6M8 10.6l4-1.5 4 1.5M12 14.6l-2.4 6M12 14.6l2.4 6"/>' };
-    $$('#start .fg-th a').forEach((a) => { const z = ZEICHEN[a.getAttribute('href')]; if (z) a.insertAdjacentHTML('beforeend', `<svg class="fg-z" viewBox="0 0 24 24" aria-hidden="true">${z}</svg>`); });
+    $$('#start .fg-th a').forEach((a) => { const z = HAUS_Z[a.getAttribute('href').slice(1)]; if (z) a.insertAdjacentHTML('beforeend', `<svg class="fg-z" viewBox="0 0 24 24" aria-hidden="true">${z}</svg>`); });
     let tm = 0; const kurz = (n) => { zeig(n); clearTimeout(tm); tm = setTimeout(() => zeig(0), 1700); }; // nach dem Tippen leuchtet das Teil noch kurz, während die Seite losfährt
     $$('#start .fg-th a').forEach((a) => { const n = TEIL[a.getAttribute('href')];
       a.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { clearTimeout(tm); zeig(n); } }); a.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') zeig(0); });
@@ -1430,7 +1433,7 @@ const auftakt = {};
   Object.entries(AU_INFO).forEach(([id, [no, name, sub]]) => {
     const sec = document.getElementById(id); if (!sec) return;
     const el = document.createElement('div'); el.className = 'auftakt-blk'; el.dataset.for = id;
-    el.innerHTML = `<div class="wrap"><p class="au-row"><span class="au-no">${no}</span><span class="au-txt"><span class="au-name">${name}</span><span class="au-sub">${sub}</span></span></p><i class="au-line" aria-hidden="true"></i></div>`;
+    el.innerHTML = `<div class="wrap"><p class="au-row"><span class="au-no">${no}</span><span class="au-txt"><span class="au-name">${name}</span><span class="au-sub">${HAUS && HAUS_Z[id] ? `<svg class="fg-zz" viewBox="0 0 24 24" aria-hidden="true">${HAUS_Z[id]}</svg>` : ''}${sub}</span></span></p><i class="au-line" aria-hidden="true"></i></div>`;
     sec.parentNode.insertBefore(el, sec); auftakt[id] = el; io.observe(el);
   });
   document.documentElement.classList.add('auftakt');

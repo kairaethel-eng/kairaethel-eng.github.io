@@ -612,7 +612,7 @@ export function initKopfFuss({ root, isPaused = () => false, reduced = false, da
         }
         st = createStage(gl, pts, relaxCv, document.documentElement.dataset.deep || '#3F86B5');
         if (HEIM2) try { HS.st = hausStage(gl); } catch (e) { console.error(e); HS.st = null; }
-        if (HAUS) try { GHS.st = glashausStage(gl); } catch (e) { console.error(e); GHS.st = null; GHS.aus = true; root.classList.remove('gh-an'); }
+        if (HAUS) try { GHS.st = glashausStage(gl); } catch (e) { console.error(e); GHS.st = null; GHS.aus = true; root.classList.remove('gh-an'); H = 0; }
         if (GLATT) try { HG = hirnGlattStage(gl, d.parts.filter((q) => q.kind === 'brain2')); } catch (e) { console.error(e); HG = null; }
         if (HEIM3) try { const haut = d.parts.find((q) => q.id === 'haut/koerper'); TS.st = haut ? therapeutStage(gl, haut, { sitz: HEIM4, lage: HEIM5, glatt: KGLATT ? (Q.get('th') === '2' ? 2 : 1) : 0, huelle: KGLATT && Q.get('muskel') !== '0' ? d.parts.find((q) => q.kind === 'shell') : null }) : null; TS.haut = haut; } catch (e) { console.error(e); TS.st = null; }
         echt = true; GEO.echt = { LINES: pts.lines, SPLIT: pts.split };

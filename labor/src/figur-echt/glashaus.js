@@ -44,8 +44,10 @@ export function hausStrecken() {
   vor(XL, Y0, 190, BONE, 1.3, 0.46, 0.2); vor(XR, Y0, 44, BONE, 1.3, 0.4, 0.2);
   vor(xa, ya, 200, AMBER, 1.6, 0.7, 0.26, 1, 0.6); vor(xb, yb, 40, AMBER, 1.6, 0.6, 0.26, 1, 0.6);
   vor(XM, YR, 250, AMBER, 1.9, 0.9, 0.26, 1, 0.7);
-  // 4 · Die Lampe hängt am Dach: ihr Kabel reicht bis zur Dachfläche
-  seg([LAM[0], LAM[1] + 30, LAM[2]], [LAM[0], dach(LAM[0]), LAM[2]], BONE, 1.1, 0.34, 0.2, 0.5);
+  // 4 · Die Lampe hängt am Dach: ihr Kabel reicht im Bild bis an die Dachlinie der Rückwand (Blick des Sitzbilds: Drehung 0,52, Neigung 0,16;
+  //     die Lampe hängt weiter vorn als die Wand – ihr Kabel endet dort, wo es im Bild die Dachlinie trifft, und läuft nach oben aus)
+  { const cw = Math.cos(0.52), sw = Math.sin(0.52), xw = (cw * LAM[0] + sw * LAM[2] - sw * ZB) / cw, yTop = dach(xw) - ZB * 0.16 + LAM[2] * 0.16;
+    seg([LAM[0], LAM[1] + 30, LAM[2]], [LAM[0], yTop, LAM[2]], BONE, 1.1, 0.36, 0.16, 0.5); }
   // 5 · Tür in der Rückwand: Zarge, offenes Blatt mit Klinke
   { const { x0, x1, y1 } = TUER, w = x1 - x0, bx = x1 + BLATT[0] * w, bz = ZB + BLATT[1] * w, c = KEY;
     seg([x0, Y0, ZB], [x0, y1, ZB], c, 1.7, 0.72, 0.72, 0.36, 3, 0.9); seg([x0, y1, ZB], [x1, y1, ZB], c, 1.7, 0.72, 0.72, 0.4, 3, 0.9); seg([x1, y1, ZB], [x1, Y0, ZB], c, 1.7, 0.72, 0.72, 0.44, 3, 0.9);
