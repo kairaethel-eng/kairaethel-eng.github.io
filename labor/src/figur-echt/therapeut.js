@@ -524,7 +524,7 @@ export function therapeutStage(gl, haut, opt = {}) {
   const P = programm(gl, VERT, FRAG, ['aPos', 'aNrm', 'aInf', 'aZiel']), T = programm(gl, TIEF, LEER, ['aPos']);
   const G = opt.glatt ? programm(gl, GL_VERT, GL_FRAG, ['aPos', 'aNrm', 'aKr', 'aCov']) : null, HG = G ? hautGlatt(haut) : null;
   if (G) { gl.useProgram(G.p); gl.uniform1f(G.U.uPS, 1); }
-  const HU = G && opt.huelle ? opt.huelle : null, HUG = HU ? hautGlatt(HU) : null, COV = HU ? hautBedeckt(haut, HU, HG.nrm) : null; let vaoH = null;
+  const HU = G && opt.huelle ? opt.huelle : null, HUG = HU ? hautGlatt(HU) : null, COV = HU ? haut.covWo || (haut.covWo = hautBedeckt(haut, HU, HG.nrm)) : null; let vaoH = null; // covWo: einmal rechnen, „Wo zwickt es?“ (figurStage) nimmt dasselbe Feld
   const puffer = (data, ziel = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(ziel, b); gl.bufferData(ziel, data, gl.STATIC_DRAW); return b; };
   const lege = (i, b, n) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0); };
   let vaoP = null, vaoN = null, vaoK = null, count = 0, nK = 0, px0 = 0, alt = [], nKoerper = 0, zielB = null, zielT = null, zielAlt = true;
@@ -630,6 +630,61 @@ export function therapeutStage(gl, haut, opt = {}) {
       gl.uniform1f(P.U.uGr, (u.px >= 1.25 ? 1.55 : 1.25) * grK); gl.uniform4f(P.U.uHand, 0, 1, 0, 1); szene(Z.lage || 0, grK, F);
       const kp = G ? 1 - (u.gT || 0) : 1; gl.uniform1f(P.U.uKp, kp); // steht der Therapeut als Fläche, werden seine Punkte gar nicht erst gezeichnet
       gl.bindVertexArray(vaoP); if (kp > 0.004) gl.drawArrays(gl.POINTS, 0, count); else gl.drawArrays(gl.POINTS, nKoerper, count - nKoerper);
+      gl.bindVertexArray(null); gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
+    },
+  };
+}
+
+// ---- Entwurf ?haus=1, Etappe 4 „Wo zwickt es?“ (20.12.2026; Kai 8:35: „Der Leitfaden als Körper gefällt mir aber auch sehr gut“) ----
+// Die Figur allein, stehend in der Ruhelage, als glatte Fläche (Muskel-Hülle und Haut – dasselbe Programm wie im Startbild), ohne Punkte,
+// Liege und Therapeut. Sie steht auf einer eigenen kleinen Zeichenfläche (wo.js) und wird nur gezeichnet, wenn sich der Blick ändert.
+// Nur dieses Programm kennt uOrtW (Ort einer Stelle in der Ruhelage: |x|, y, z und ihr Halbmesser), uOrtS (Stauchung je Achse) und uOrtK
+// (Stärke 0 … 1): dort leuchtet die Fläche in Bernstein (beide Körperseiten), der übrige Körper tritt etwas zurück. uRahmen (Mitte und
+// halbe Maße in Bildpunkten der Zeichenfläche) mit uRahmenK: im nahen Blick läuft die Figur zum Rand des Ausschnitts weich aus, statt an
+// der Kante der Zeichenfläche abzubrechen. Das Programm des Startbilds bleibt Zeichen für Zeichen, wie es ist – die Zeilen kommen über
+// zwei Marken dazu.
+const GL_FRAG_WO = (() => {
+  const kopf = 'void main(){', ende = 'float a = uK * az * vHand;', rund = 'atan(vR.x, vR.z + 6.) / 6.2832 * .2';
+  if (GL_FRAG.split(kopf).length !== 2 || GL_FRAG.split(ende).length !== 2 || GL_FRAG.split(rund).length !== 2) throw new Error('Therapeut: Marken für „Wo zwickt es?“ fehlen');
+  // Farbton rund um den Körper: im Startbild springt er hinten in der Mitte (atan) – dort schaut nie jemand hin. Hier dreht sich die Figur
+  // auch von hinten ins Bild (Nacken, Rücken), darum derselbe Verlauf ohne Sprung: vorn und an den Seiten gleich, hinten zurück zur Mitte.
+  return GL_FRAG.replace(rund, 'vR.x / max(length(vec2(vR.x, vR.z + 6.)), .001) * .05').replace(kopf, 'uniform vec4 uOrtW, uRahmen; uniform vec3 uOrtS; uniform float uOrtK, uRahmenK;\n' + kopf).replace(ende, `if (uOrtK > 0.) {
+    vec3 dq = (vec3(abs(vR.x), vR.yz) - uOrtW.xyz) * uOrtS / uOrtW.w; float g = exp(-dot(dq, dq)) * uOrtK, rest = uOrtK * (1. - g);
+    vec3 bern = vec3(1., .66, .26);
+    // der übrige Körper tritt zurück (dunkler, etwas entfärbt), damit die Stelle auch an den warm gefärbten Beinen trägt
+    c = mix(c, vec3(dot(c, vec3(.3, .55, .15))), .28 * rest) * (1. - .42 * rest);
+    c = mix(c, bern * (.5 + .52 * warm) * mix(1., tal, .5) + lw * pow(nh, 40.) * .35, g * .82) + bern * rand * g * .3;
+  }
+  ` + ende + `
+  if (uRahmenK > 0.) { vec2 dr = abs(gl_FragCoord.xy - uRahmen.xy) / uRahmen.zw; a *= mix(1., (1. - smoothstep(.7, 1., dr.x)) * (1. - smoothstep(.72, 1., dr.y)), uRahmenK); }`);
+})();
+export function figurStage(gl, haut, huelle) {
+  const G = programm(gl, GL_VERT, GL_FRAG_WO, ['aPos', 'aNrm', 'aKr', 'aCov']), HG = hautGlatt(haut), HUG = huelle ? hautGlatt(huelle) : null;
+  const COV = huelle ? haut.covWo || (haut.covWo = hautBedeckt(haut, huelle, HG.nrm)) : null;
+  const puffer = (data, ziel = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(ziel, b); gl.bufferData(ziel, data, gl.STATIC_DRAW); return b; };
+  const lege = (i, b, n) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0); };
+  const vaoN = gl.createVertexArray(); gl.bindVertexArray(vaoN);
+  lege(0, puffer(haut.pos), 3); lege(1, puffer(HG.nrm), 3); lege(2, puffer(HG.kr), 1); if (COV) lege(3, puffer(COV), 1); puffer(haut.idx, gl.ELEMENT_ARRAY_BUFFER);
+  let vaoH = null;
+  if (huelle) { vaoH = gl.createVertexArray(); gl.bindVertexArray(vaoH); lege(0, puffer(huelle.pos), 3); lege(1, puffer(HUG.nrm), 3); lege(2, puffer(HUG.kr), 1); puffer(huelle.idx, gl.ELEMENT_ARRAY_BUFFER); }
+  gl.bindVertexArray(null);
+  const nI = haut.idx.length, nH = huelle ? huelle.idx.length : 0;
+  gl.useProgram(G.p); gl.uniform1f(G.U.uPS, 1); poseSetzen(gl, G.U, null); gl.uniform4f(G.U.uOrt, 0, 0, 0, 0); gl.uniform4f(G.U.uHandG, 0, 1, 0, 1);
+  gl.uniform1f(G.U.uKappe, 1); gl.uniform1f(G.U.uStilT, 0); gl.uniform1f(G.U.uTilt, 0); gl.uniform1f(G.U.uLichtG, 1); gl.uniform1f(G.U.uMusk, vaoH ? 1 : 0);
+  // erst die Muskel-Hülle, dann die Haut darüber (wie koerper() im Startbild)
+  const beide = () => { if (vaoH) { gl.uniform1f(G.U.uWer, 2); gl.bindVertexArray(vaoH); gl.drawElements(gl.TRIANGLES, nH, gl.UNSIGNED_INT, 0); } gl.uniform1f(G.U.uWer, 1); gl.bindVertexArray(vaoN); gl.drawElements(gl.TRIANGLES, nI, gl.UNSIGNED_INT, 0); };
+  return {
+    // u: W, H (Maße der Bühne) · ax, ay (Anker) · fx, fy (Blickpunkt im gedrehten Blick) · s (Maßstab) · sway (Drehung) · tilt (Blick von oben,
+    // entlang der Tiefe des gedrehten Blicks) · k (Deckkraft) · ort [|x|, y, z, Halbmesser], ortS [x, y, z], ortK (0 … 1) · rahmen [x, y, halbe Breite, halbe Höhe], rahmenK
+    draw(u) {
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(G.p); gl.uniform2f(G.U.uRes, u.W, u.H); gl.uniform2f(G.U.uAnchor, u.ax, u.ay); gl.uniform4f(G.U.uView, u.fx, u.fy, u.s, u.sway);
+      gl.uniform1f(G.U.uTiltD, u.tilt || 0); gl.uniform1f(G.U.uNeig, u.tilt || 0); gl.uniform1f(G.U.uK, u.k === undefined ? 1 : u.k);
+      gl.uniform4fv(G.U.uOrtW, u.ort || [0, 0, 0, 1]); gl.uniform3fv(G.U.uOrtS, u.ortS || [1, 1, 1]); gl.uniform1f(G.U.uOrtK, u.ortK || 0);
+      gl.uniform4fv(G.U.uRahmen, u.rahmen || [0, 0, 1, 1]); gl.uniform1f(G.U.uRahmenK, u.rahmenK || 0);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
+      gl.colorMask(false, false, false, false); gl.disable(gl.BLEND); gl.uniform1f(G.U.uTiefe, 1); beide();
+      gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(G.U.uTiefe, 0); beide();
       gl.bindVertexArray(null); gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
     },
   };

@@ -22,6 +22,7 @@ import { initStosswelle } from '../stosswelle/welle.js';
 import { initVorfall, SEG as VF_SEG } from '../vorfall/film.js';
 import { initKopfFuss } from '../figur-echt/kapitel.js';
 import { loadEcht } from '../figur-echt/daten.js';
+import { initWo, woTafel, WO_ORTE } from '../figur-echt/wo.js';
 import { initStage } from '../tuer-raum/stage.js';
 import { STATIONS, PITCH0, GEO } from '../tuer-raum/raum.js';
 import { makeTapHints } from '../tuer-raum/hinweis.js';
@@ -2694,7 +2695,8 @@ function tick() {
 // eigene Bühne (Baustein), läuft vor tick im selben Bildtakt; Sprünge (Striche rechts, Pille „Weiter“) gleiten über Lenis
 // Stufe 1 der echten Figur; die Daten lädt der Baustein nur mit WebGL (Funktion statt Promise); bis sie da sind, bleibt die Bühne leer
 const figurHeute = new URLSearchParams(location.search).get('figur') === 'heute';
-kf = initKopfFuss({ root: $('#start'), isPaused: () => paused, reduced, handover: true, stufe: 'echt', start: 'm', fus: FUS ? { mitte: $('#achse'), lage: FUS4 ? () => FUSL : null } : null, data: figurHeute ? null : () => loadEcht('m'),
+let echtMemo = null; const ladeEcht = () => echtMemo || (echtMemo = loadEcht('m')); // ein Abruf für Startfigur und „Wo zwickt es?“ (Entwurf ?haus=1)
+kf = initKopfFuss({ root: $('#start'), isPaused: () => paused, reduced, handover: true, stufe: 'echt', start: 'm', fus: FUS ? { mitte: $('#achse'), lage: FUS4 ? () => FUSL : null } : null, data: figurHeute ? null : () => ladeEcht(),
   scrollTo: (y, sm) => (lenis ? lenis.scrollTo(y, sm ? { duration: 1.6 } : { immediate: true }) : window.scrollTo({ top: y, behavior: sm ? 'smooth' : 'auto' })) });
 window.__kf = kf; // Prüfhilfe: __kf.state(), __kf.go(u)
 if (FOLGE && (location.hash === '#koerper' || location.hash === '#achse')) kf.onReady(() => kf.folgeGeh(1, location.hash === '#achse' ? () => kf.station(-1, true) : null, true)); // geteilter Link ans Ende: das Kapitel zieht um, dann dorthin
@@ -3104,7 +3106,7 @@ if (HAUS && servItems.length && servList && typeof HTMLDialogElement === 'functi
   const alle = [bt, bm, bs].filter(Boolean), GROSS = { manu: bm, sw: bs }, NAH = { manu: () => nahManu && nahManu(), sw: () => nahSw && nahSw() };
   const inhalt = $('.bl-inhalt', bt), bPrev = $('.bl-prev', bt), bNext = $('.bl-next', bt);
   const sperr = () => { document.documentElement.classList.add('sheet-open'); lenis?.stop(); };
-  const auf = (d, opener) => { if (!d || d.open) return; d._von = opener || null;
+  const auf = (d, opener) => { if (!d || d.open) return; d._von = opener || null; if (BLICK && BLICK.vorAuf) BLICK.vorAuf();
     if (d === bm) NAH.manu(); else if (d === bs) NAH.sw(); else if (nahServ) nahServ();
     sperr(); d.showModal(); $('.sheet-in', d).scrollTop = 0; $('.sheet-x', d).focus({ preventScroll: true }); };
   // schließt ein anderes Blatt über einem offenen (Termin-Blatt, Film), gibt es die Seite frei – solange hier noch eines offen ist, bleibt sie stehen
@@ -3142,6 +3144,107 @@ if (HAUS && servItems.length && servList && typeof HTMLDialogElement === 'functi
   // die drei Bühnen entstehen, sobald die Felder in Reichweite kommen – nacheinander, damit das Scrollen ruhig bleibt
   whenNear(nav, () => { if (nahServ) nahServ(); setTimeout(NAH.manu, 1500); setTimeout(NAH.sw, 3000); });
   BLICK = { i: -1, nav, bt, bm, bs, daten, zeig, auf, offen: () => alle.some((d) => d.open), feld };
+  // ---------- Etappe 4 „Wo zwickt es?“ ----------
+  // Kai 20.12.2026, 3:08 („Wie würdest du 1 und 3 fusionieren“), 8:35 („Der Leitfaden als Körper gefällt mir aber auch sehr gut“), Go 9:13.
+  // Vor „Alles unter einem Dach“ steht die Figur als Tafel mit sechs beschrifteten Stellen (Zeichenfläche: figur-echt/wo.js). Wählt man eine
+  // (Schild oder Punkt am Körper), dreht sich die Figur dorthin, die Stelle leuchtet, die Schilder werden zur Reiterzeile und eine Karte nennt die
+  // Therapien, die dort häufig in Frage kommen – jedes Feld öffnet das Blatt der Therapie. Die Zuordnung WO_TH ist ein Vorschlag aus den Texten
+  // der Seite und wartet auf Kais Korrektur (darum data-platzhalter: der Wurzel-Bau bricht ab, solange sie nicht bestätigt ist). Die Höhe des
+  // Bausteins bleibt in beiden Zuständen gleich, darunter springt nichts. Ohne Zeichenfläche stehen die Schilder als Zeile, die Karte arbeitet weiter.
+  {
+    const WO_TH = { kiefer: ['CMD-Therapie', 'Atlas-Axis-Therapie'], nacken: ['Atlas-Axis-Therapie', 'Manuelle Therapie'], schulter: ['Manuelle Therapie', 'Stoßwellen-Therapie', 'Krankengymnastik'],
+      ruecken: ['Manuelle Therapie', 'Traktion im Schlingentisch', 'Lojer Manuthera'], knie: ['Krankengymnastik', 'Sport-Physiotherapie', 'Manuelle Therapie'], fuss: ['Stoßwellen-Therapie', 'Sport-Physiotherapie', 'Krankengymnastik'] };
+    const orte = WO_ORTE.map((o) => ({ ...o, th: (WO_TH[o.id] || []).map((n) => daten.findIndex((d) => d.name === n)).filter((i) => i >= 0) }));
+    const lh = $('#lhRoot');
+    if (lh && orte.every((o) => o.th.length)) {
+      const wo = document.createElement('div'); wo.className = 'wrap wo'; wo.id = 'wo'; wo.setAttribute('data-platzhalter', 'zuordnung');
+      wo.innerHTML = `<h2 class="wo-h" id="woT">Wo <em>zwickt</em> es?</h2>
+        <div class="wo-buehne" role="group" aria-labelledby="woT"><canvas class="wo-cv" aria-hidden="true"></canvas>
+          <svg class="wo-linien" aria-hidden="true" focusable="false">${orte.map((o, k) => `<g class="wo-g" data-k="${k}"><line/><circle class="wo-pp" r="8.5"/><circle class="wo-pr" r="8.5"/><circle class="wo-ph" r="5.5"/><circle class="wo-p" r="3.25"/></g>`).join('')}</svg>
+          ${orte.map((o, k) => `<button type="button" class="wo-s ${o.seite < 0 ? 'wo-li' : 'wo-re'}" data-k="${k}" aria-pressed="false"><span>${esc(o.name)}</span></button>`).join('')}</div>
+        <div class="wo-fuss"><p class="wo-lead">Wählen Sie eine Stelle. Sie sehen, welche Therapien dort häufig in Frage kommen.</p>
+          <div class="wo-karte" hidden><div class="wo-kk"><h3 class="wo-titel"></h3><button type="button" class="wo-x" aria-label="Zurück zur ganzen Figur">${X_SVG}</button></div>
+            <p class="wo-satz">Hier kommen häufig in Frage:</p><ul class="wo-th"></ul>
+            <p class="wo-hinweis">Vereinfachte Orientierung, ersetzt keine ärztliche Diagnose. Bitte lassen Sie Beschwerden immer zuerst ärztlich abklären.</p></div></div>
+        <p class="sr-only" role="status"></p>`;
+      dach.insertBefore(wo, lh);
+      const buehne = $('.wo-buehne', wo), cv = $('.wo-cv', wo), karte = $('.wo-karte', wo), liste = $('.wo-th', wo), status = $('[role="status"]', wo);
+      const schilder = $$('.wo-s', wo), gs = $$('.wo-g', wo), TAB = 52, ABST = 44;
+      let nah = -1, W = null, ueber = 0, T = null, hov = -1, sichtbar = false, schmutzig = false;
+      // Maße der Bühne für die Zeichenfläche: oben stehen bei gewählter Stelle die Reiter, unten (Handy) ragt die Karte hinein
+      const masse = () => ({ W: buehne.clientWidth, H: buehne.clientHeight, oben: nah >= 0 ? TAB : 0, unten: nah >= 0 ? ueber : 0 });
+      // Schilder, Linien und Punkte setzen. Tafel: Schilder links und rechts neben der Figur auf Höhe ihrer Stelle, eine Linie führt zum Punkt
+      // am Körper. Stelle gewählt: dieselben Schilder stehen als Reiterzeile oben (die Fahrt dorthin macht CSS).
+      const ordne = () => {
+        const Wd = buehne.clientWidth, Hd = buehne.clientHeight; if (!Wd || !Hd || wo.classList.contains('wo-ohne')) return;
+        const bw = schilder.map((b) => b.offsetWidth), bh = schilder[0].offsetHeight || 44, n = schilder.length;
+        T = woTafel({ W: Wd, H: Hd, oben: 0, unten: 0 });
+        const halb = 82 * T.s, ys = orte.map((o, k) => T.orte[k][1]);
+        [-1, 1].forEach((seite) => { const sp = orte.map((o, k) => k).filter((k) => orte[k].seite === seite).sort((a, b) => ys[a] - ys[b]);
+          for (let r = 0; r < 4; r++) for (let j = 1; j < sp.length; j++) { const d = ys[sp[j - 1]] + ABST - ys[sp[j]]; if (d > 0) { ys[sp[j - 1]] -= d / 2; ys[sp[j]] += d / 2; } }
+          sp.forEach((k) => { ys[k] = clamp(ys[k], bh / 2, Hd - bh / 2); }); });
+        const tafel = orte.map((o, k) => ({ x: o.seite < 0 ? Math.max(0, T.mitte - halb - bw[k]) : Math.min(Wd - bw[k], T.mitte + halb), y: ys[k] - bh / 2 }));
+        const sum = bw.reduce((a, b) => a + b, 0), luft = clamp((Wd - sum) / (n - 1), 0, 14); let x = Math.max(0, (Wd - sum - luft * (n - 1)) / 2);
+        schilder.forEach((b, k) => { const p = nah >= 0 ? { x, y: 4 } : tafel[k]; x += bw[k] + luft; b.style.setProperty('--x', p.x.toFixed(1) + 'px'); b.style.setProperty('--y', p.y.toFixed(1) + 'px'); });
+        gs.forEach((g, k) => { const [px, py] = T.orte[k], p = tafel[k], x1 = orte[k].seite < 0 ? p.x + bw[k] - 4 : p.x + 4, y1 = p.y + bh / 2, dx = px - x1, dy = py - y1, l = Math.hypot(dx, dy) || 1, kz = Math.max(0, l - 11) / l;
+          const li = g.firstElementChild; li.setAttribute('x1', x1.toFixed(1)); li.setAttribute('y1', y1.toFixed(1)); li.setAttribute('x2', (x1 + dx * kz).toFixed(1)); li.setAttribute('y2', (y1 + dy * kz).toFixed(1));
+          $$('circle', g).forEach((c) => { c.setAttribute('cx', px.toFixed(1)); c.setAttribute('cy', py.toFixed(1)); }); });
+      };
+      // Handy: so weit ragt die Karte in die Bühne (der nahe Blick rückt in die freie Fläche darüber); am PC steht sie neben der Bühne
+      // (gemessen im Layout, nicht im Bild: die Karte kommt mit einer kleinen Fahrt herein)
+      const fuss = $('.wo-fuss', wo);
+      const messe = () => { ueber = 0; if (nah < 0 || karte.hidden || wo.classList.contains('wo-ohne')) return;
+        const kl = fuss.offsetLeft + karte.offsetLeft, kt = fuss.offsetTop + karte.offsetTop;
+        if (kl < buehne.offsetLeft + buehne.offsetWidth - 4 && kl + karte.offsetWidth > buehne.offsetLeft + 4) ueber = clamp(buehne.offsetTop + buehne.offsetHeight - kt, 0, buehne.offsetHeight * 0.6); };
+      const passt = (k) => $$('.bk-f', nav).forEach((b) => b.classList.toggle('bk-passt', k >= 0 && orte[k].th.includes(+b.dataset.i)));
+      // k: −1 ganze Figur (Tafel) · 0 … 5 Stelle
+      const zustand = (k) => {
+        k = k >= 0 && k < orte.length ? k : -1; if (k === nah) return;
+        const alt = nah; nah = k;
+        wo.classList.toggle('is-nah', k >= 0); wo.classList.remove('is-ruh'); wo.classList.add('war'); gs.forEach((g) => g.classList.remove('is-puls', 'is-hov')); hov = -1;
+        schilder.forEach((b, j) => b.setAttribute('aria-pressed', String(j === k)));
+        if (k >= 0) { const o = orte[k];
+          $('.wo-titel', karte).textContent = o.titel;
+          liste.innerHTML = o.th.map((i) => `<li><button type="button" class="wo-t" data-i="${i}" aria-haspopup="dialog">${esc(daten[i].name)}</button></li>`).join('');
+          karte.hidden = false; if (alt >= 0) { karte.classList.remove('wo-neu'); void karte.offsetWidth; karte.classList.add('wo-neu'); }
+          status.textContent = `${o.titel}. Häufig in Frage kommen: ${o.th.map((i) => daten[i].name).join(', ')}.`;
+        } else { karte.hidden = true; karte.classList.remove('wo-neu'); status.textContent = 'Ganze Figur.'; }
+        messe(); ordne(); passt(k); if (W) W.zeig(k);
+      };
+      wo.addEventListener('click', (e) => { const ziel = e.target.closest ? e.target : null; if (!ziel) return;
+        const s = ziel.closest('.wo-s'), t = ziel.closest('.wo-t');
+        if (s) { const k = +s.dataset.k; zustand(k === nah ? -1 : k); return; } // das gewählte Schild noch einmal: zurück zur ganzen Figur
+        if (ziel.closest('.wo-x')) { const alt = nah; zustand(-1); if (alt >= 0) schilder[alt].focus({ preventScroll: true }); return; }
+        if (t) { const i = +t.dataset.i, d = daten[i]; if (d.gross && GROSS[d.gross]) { feld(i).classList.add('bk-war'); auf(GROSS[d.gross], t); } else { zeig(i); auf(bt, t); } return; }
+        // Punkt am Körper (nur auf der Tafel): der nächste im Umkreis eines Fingers
+        if (nah < 0 && T && ziel.closest('.wo-buehne')) { const r = buehne.getBoundingClientRect(), k = naechster(e.clientX - r.left, e.clientY - r.top); if (k >= 0) zustand(k); } });
+      const naechster = (x, y) => { let best = -1, bd = 34 * 34; if (T) T.orte.forEach(([px, py], k) => { const d = (px - x) * (px - x) + (py - y) * (py - y); if (d < bd) { bd = d; best = k; } }); return best; };
+      wo.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nah >= 0) { const alt = nah; zustand(-1); schilder[alt].focus({ preventScroll: true }); } });
+      // Zeiger über Schild oder Punkt: Linie und Ring der Stelle treten hervor
+      const zeigHov = (k) => { if (k === hov) return; hov = k; gs.forEach((g, j) => g.classList.toggle('is-hov', j === k)); buehne.style.cursor = k >= 0 && nah < 0 ? 'pointer' : ''; };
+      if (finePointer) { buehne.addEventListener('pointermove', (e) => { if (nah >= 0) return; const s = e.target.closest ? e.target.closest('.wo-s') : null, r = buehne.getBoundingClientRect(); zeigHov(s ? +s.dataset.k : naechster(e.clientX - r.left, e.clientY - r.top)); });
+        buehne.addEventListener('pointerleave', () => zeigHov(-1)); }
+      schilder.forEach((b, k) => { b.addEventListener('focus', () => { if (nah < 0) zeigHov(k); }); b.addEventListener('blur', () => zeigHov(-1)); });
+      const ohne = () => { wo.classList.add('wo-ohne'); wo.classList.remove('is-ruh'); messe(); }; // keine Zeichenfläche: Schilder als Zeile
+      const onBild = (z) => { if (z.tot) { W = null; ohne(); return; } wo.classList.add('is-da'); if (z.ruht && z.i < 0) { wo.classList.add('is-ruh'); if (!wo.classList.contains('war')) gs[3].classList.add('is-puls'); } };
+      const sparsam = !!navigator.userAgentData || /Chrome\/|Chromium\//.test(navigator.userAgent);
+      const start = () => ladeEcht().then((d) => { const haut = d && d.parts.find((q) => q.id === 'haut/koerper'), huelle = d && d.parts.find((q) => q.kind === 'shell');
+        ordne(); W = haut ? initWo({ bild: cv, haut, huelle, masse, still: () => paused, onBild, sparsam }) : null;
+        if (!W) ohne(); else if (nah >= 0) W.zeig(nah, true); if (W && !sichtbar) W.schlaf(); }, (e) => { console.error(e); ohne(); });
+      whenNear(wo, start);
+      // Der Grafikchip gehört der Figur nur, solange man sie bedient (wo.js): die Wahl einer Stelle holt ihn, sechs Sekunden Ruhe, ein Blatt
+      // (BLICK.vorAuf) und das Verlassen des Bildschirms geben ihn wieder ab. Ändert sich die Bühne außer Sicht, wird erst beim Wiederkommen
+      // neu gezeichnet. Vorab geweckt wird nicht (kein Griff beim Aufsetzen des Fingers: das wäre meist der Beginn eines Wischens).
+      // So sparsam nur in Chromium-Browsern (Chrome, Edge, Samsung …): dort ist gemessen, dass das Abgeben den Platz freigibt, und dort gilt am
+      // Android-Handy die enge Grenze von acht Flächen mit Grafikchip. Safari und Firefox behalten die Fläche wie jede andere Bühne der Seite.
+      BLICK.vorAuf = () => { if (W) W.schlaf(); };
+      if (typeof IntersectionObserver === 'function') new IntersectionObserver((es) => { sichtbar = es[es.length - 1].isIntersecting;
+        if (!W) return; if (!sichtbar) W.schlaf(); else if (schmutzig) { schmutzig = false; W.neu(); } }).observe(buehne); else sichtbar = true;
+      if (typeof ResizeObserver === 'function') new ResizeObserver(() => { messe(); ordne(); if (!W) return; if (sichtbar) W.neu(); else schmutzig = true; }).observe(buehne);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { ordne(); });
+      window.__wo = { wo, orte, zustand, ordne, get nah() { return nah; }, get stage() { return W; }, get tafel() { return T; }, get sichtbar() { return sichtbar; } }; // Prüfhilfe
+    }
+  }
   document.documentElement.classList.add('blick');
   chapDirty();
   window.__blick = BLICK; // Prüfhilfe
